@@ -14,7 +14,7 @@ Build-Depends: autotools-dev,
                libmpfr-dev,
                libsdl-image1.2-dev,
                libsdl1.2-dev,
-               libusb-1.0-0-dev [!hurd-i386],
+               libusb-1.0-0-dev [!hurd-any],
                quilt
 
 Package: aranym

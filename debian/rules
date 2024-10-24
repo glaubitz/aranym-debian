@@ -53,6 +53,7 @@ build-stamp:
 	dh_testdir
 
 	([ ! -f Makefile ] || $(MAKE) distclean)
+	dh_update_autotools_config
 	(./configure --build=$(DEB_BUILD_GNU_TYPE) --host=$(DEB_HOST_GNU_TYPE) --prefix=/usr ${CF_USB} && $(MAKE))
 	($(MAKE) install DESTDIR=`pwd`/debian/tmp )
 

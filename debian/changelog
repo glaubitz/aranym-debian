@@ -1,8 +1,14 @@
 aranym (1.1.0-3) UNRELEASED; urgency=medium
 
+  [ Samuel Thibault ]
   * control: Generalize hurd-i386 into hurd-any.
 
- -- Samuel Thibault <sthibault@debian.org>  Sun, 12 Nov 2023 16:14:49 +0100
+  [ Gianfranco Costamagna ]
+  * Commit patch from zhangdandan <zhangdandan@loongson.cn>
+    to run autoreconf to update config.guess and config.sub and
+    recognize the LoongArch (Closes: #1051907)
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Thu, 24 Oct 2024 20:59:35 +0200
 
 aranym (1.1.0-2) unstable; urgency=medium
 

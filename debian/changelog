@@ -1,14 +1,15 @@
-aranym (1.1.0-3) UNRELEASED; urgency=medium
+aranym (1.1.0-3) unstable; urgency=medium
 
   [ Samuel Thibault ]
   * control: Generalize hurd-i386 into hurd-any.
 
   [ Gianfranco Costamagna ]
+  * Team upload.
   * Commit patch from zhangdandan <zhangdandan@loongson.cn>
     to run autoreconf to update config.guess and config.sub and
     recognize the LoongArch (Closes: #1051907)
 
- -- Gianfranco Costamagna <locutusofborg@debian.org>  Thu, 24 Oct 2024 20:59:35 +0200
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Mon, 23 Dec 2024 19:04:59 +0100
 
 aranym (1.1.0-2) unstable; urgency=medium
 

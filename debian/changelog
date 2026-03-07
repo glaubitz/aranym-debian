@@ -1,3 +1,9 @@
+aranym (1.1.0-4) unstable; urgency=medium
+
+  * Drop quilt from Build-Depends in debian/control (Closes: #1129650)
+
+ -- John Paul Adrian Glaubitz <glaubitz@physik.fu-berlin.de>  Sat, 07 Mar 2026 10:21:59 +0100
+
 aranym (1.1.0-3) unstable; urgency=medium
 
   [ Samuel Thibault ]

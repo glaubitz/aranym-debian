@@ -80,7 +80,11 @@ struct cputbl {
 extern cpuop_func *cpufunctbl[65536];
 
 #ifdef USE_JIT
+#if defined(CPU_aarch64)
+typedef uae_u32 compop_func (uae_u32) REGPARAM;
+#else
 typedef void compop_func (uae_u32) REGPARAM;
+#endif
 
 struct comptbl {
     compop_func *handler;
@@ -271,6 +275,7 @@ extern REGPARAM void put_bitfield(uae_u32 dst, uae_u32 bdata[2], uae_u32 val, ua
 extern void MakeSR (void);
 extern void MakeFromSR (void);
 extern void Exception (int, uaecptr);
+extern void ex_rte(void);
 extern void dump_counts (void);
 extern int m68k_move2c (int, uae_u32 *);
 extern int m68k_movec2 (int, uae_u32 *);
@@ -310,6 +315,7 @@ extern void m68k_record_step(uaecptr, int);
 #endif
 
 extern void m68k_do_execute(void);
+extern bool m68k_emulop_checked(uae_u32 opcode);
 extern void m68k_execute(void);
 #ifdef USE_JIT
 extern void m68k_compile_execute(void);

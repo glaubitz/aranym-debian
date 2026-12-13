@@ -18,6 +18,12 @@ endif
 CFLAGS_NOWARN = $(DBGSP) $(ARCHFLAGS) $(SDL_CFLAGS) $(ZLIB_CFLAGS) $(DISASM_CFLAGS)
 AM_CFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
 AM_CXXFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
+AM_OBJCFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
+
+# the macOS sources *.M are Objective-C++, which automake only knows as *.mm
+SUFFIXES = .M
+.M.o:
+	$(AM_V_CXX)$(CXX) -x objective-c++ $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -c -o $@ $<
 AM_LDFLAGS = $(ARCHFLAGS)
 
 LIBS = @LIBS@ $(SDL_LIBS) $(JPEG_LIBS) $(ZLIB_LIBS) $(DISASM_LIBS)
@@ -58,6 +64,7 @@ EXTRA_DIST =
 aranym_SOURCES = \
 	Unix/sysdeps.h \
 	main.cpp \
+	download.cpp \
 	Unix/main_unix.cpp \
 	Unix/vm_alloc.cpp Unix/vm_alloc.h \
 	Unix/host_clock_unix.cpp \
@@ -76,24 +83,17 @@ aranym_SOURCES = \
 	bootos_tos.cpp \
 	bootos_emutos.cpp \
 	bootos_linux.cpp \
+	bootos_elf.h \
+	bootos_netbsd.cpp \
 	cdrom.cpp \
 	cfgopts.cpp \
 	dirty_rects.cpp \
 	dsp.cpp \
-	disasm/disasm-builtin.h \
 	disasm/disasm-bfd.h \
 	disasm/disasm-glue.cpp \
 	disasm/disasm-builtin.cpp \
 	disasm/disasm-x86.cpp \
 	disasm/disasm-arm.cpp \
-	disasm/disasm-arm.h \
-	disasm/arm.h \
-	disasm/disasm-arm-builtin.c \
-	disasm/disasm-x86.h \
-	disasm/i386.h \
-	disasm/i386-opc.h \
-	disasm/i386-dis-evex.h \
-	disasm/disasm-x86-builtin.c \
 	emul_op.cpp \
 	glenums.c \
 	natfeats.cpp \
@@ -122,11 +122,13 @@ aranym_SOURCES = \
 	ncr5380.cpp \
 	parallel.cpp \
 	parallel_file.cpp \
+	parallel_pipe.cpp \
 	parameters.cpp \
 	romdiff.cpp \
 	rtc.cpp \
 	serial.cpp \
 	scc.cpp \
+	shellparse.cpp \
 	tools.cpp \
 	videl.cpp \
 	videl_zoom.cpp \
@@ -141,6 +143,7 @@ aranym_SOURCES = \
 	natfeat/maptab.cpp natfeat/maptab.h \
 	natfeat/nf_scsidrv.cpp natfeat/nf_scsidrv.h \
 	natfeat/nf_hostexec.cpp natfeat/nf_hostexec.h \
+	natfeat/nf_config.cpp natfeat/nf_config.h \
 	uae_cpu/cpu_emulation.h \
 	uae_cpu/aranym_glue.cpp \
 	uae_cpu/memory.cpp uae_cpu/memory-uae.h \
@@ -180,8 +183,8 @@ libaranym_a_SOURCES = \
 	uae_cpu/cpuemu7.cpp \
 	uae_cpu/cpuemu8.cpp \
 	$(empty)
-libaranym_a_CFLAGS = $(CFLAGS_NOWARN)
-libaranym_a_CXXFLAGS = $(CFLAGS_NOWARN)
+libaranym_a_CFLAGS = $(CFLAGS_NOWARN) $(CFLAGS_NOREDZONE)
+libaranym_a_CXXFLAGS = $(CFLAGS_NOWARN) $(CFLAGS_NOREDZONE)
 
 aranym_LDADD = libaranym.a
 
@@ -192,7 +195,7 @@ aranym_SOURCES += \
 	gui-sdl/dialog.cpp gui-sdl/dialog.h \
 	gui-sdl/file.cpp gui-sdl/file.h \
 	gui-sdl/dlgMain.cpp gui-sdl/dlgMain.h \
-	gui-sdl/font.h gui-sdl/aranym.fnt \
+	gui-sdl/font.h gui-sdl/fontsmall.h gui-sdl/aranym.fnt \
 	gui-sdl/dlgAlert.cpp gui-sdl/dlgAlert.h \
 	gui-sdl/dlgDisk.cpp gui-sdl/dlgDisk.h \
 	gui-sdl/dlgFileSelect.cpp gui-sdl/dlgFileSelect.h \
@@ -206,6 +209,16 @@ aranym_SOURCES += \
 	gui-sdl/dlgUsb.cpp gui-sdl/dlgUsb.h \
 	gui-sdl/dlgVideo.cpp gui-sdl/dlgVideo.h \
 	$(empty)
+
+#gui-sdl/aranym.fnt: gui-sdl/aranym10.txt
+#	fntconv -o $@ $<
+
+#gui-sdl/font.h: gui-sdl/aranym10.txt
+#	fntconv --aranym --varname font_bits -o $@ $<
+
+#gui-sdl/fontsmall.h: gui-sdl/aranym09.txt
+#	fntconv --aranym --varname fontsmall_bits -o $@ $<
+
 endif
 
 if NEED_GETOPT
@@ -255,8 +268,6 @@ aranym_SOURCES += \
 	Unix/darwin/SDLHotkeysRefresh.M \
 	Unix/MacOSX/fd_trans.c Unix/MacOSX/fd_trans.h \
 	Unix/MacOSX/ethernet_macosx.cpp Unix/MacOSX/ethernet_macosx.h \
-	Unix/darwin/MachServer.c \
-	Unix/darwin/MachUser.c \
 	$(empty)
 endif
 else
@@ -273,6 +284,10 @@ endif
 
 
 if USE_JIT
+if ARM64_JIT
+aranym_SOURCES += uae_cpu/compiler/arm64/aranym_arm64.cpp
+libaranym_a_SOURCES += uae_cpu/compiler/arm64/compemu_arm.cpp uae_cpu/compiler/arm64/compstbl_arm.cpp
+else
 aranym_SOURCES += \
 	uae_cpu/compiler/compemu.h \
 	uae_cpu/compiler/flags_arm.h \
@@ -301,6 +316,7 @@ libaranym_a_SOURCES += \
 	$(empty)
 if USE_JIT_FPU
 aranym_SOURCES += uae_cpu/compiler/compemu_fpp.cpp
+endif
 endif
 endif
 
@@ -413,17 +429,32 @@ if CPU_TYPE_x86
 aranym_SOURCES += Unix/darwin/sigsegv_darwin_x86.cpp
 endif
 if CPU_TYPE_x86_64
-aranym_SOURCES += Unix/darwin/sigsegv_darwin_x86.cpp
+# the Mach exception server, which only the handler uses
+aranym_SOURCES += Unix/darwin/sigsegv_darwin_x86.cpp \
+	Unix/darwin/MachServer.c Unix/darwin/MachUser.c
+# MachServer.c and MachUser.c include these; generate them from the SDK's
+# mach_exc.defs with mig, as gen_machfiles.sh does for Xcode
+BUILT_SOURCES = mach_excServer.c mach_excUser.c mach_exc.h
+mach_excUser.c mach_exc.h: mach_excServer.c
+mach_excServer.c:
+	sdk=`xcrun --show-sdk-path 2>/dev/null`; \
+	mig -v "$$sdk/usr/include/mach/mach_exc.defs"
 endif
 endif
 if OS_TYPE_cygwin
 if CPU_TYPE_x86
-aranym_SOURCES += Unix/cygwin/sigsegv_cygwin.cpp
+aranym_SOURCES += Unix/cygwin/sigsegv_cygwin.cpp Unix/sigsegv_common_x86.h
+endif
+if CPU_TYPE_x86_64
+aranym_SOURCES += Unix/cygwin/sigsegv_cygwin.cpp Unix/sigsegv_common_x86.h
 endif
 endif
 if OS_TYPE_mingw
 if CPU_TYPE_x86
-aranym_SOURCES += Unix/cygwin/sigsegv_cygwin.cpp
+aranym_SOURCES += Unix/cygwin/sigsegv_cygwin.cpp Unix/sigsegv_common_x86.h
+endif
+if CPU_TYPE_x86_64
+aranym_SOURCES += Unix/cygwin/sigsegv_cygwin.cpp Unix/sigsegv_common_x86.h
 endif
 endif
 if OS_TYPE_solaris
@@ -455,7 +486,9 @@ endif
 if NFOSMESA_SUPPORT
 aranym_SOURCES += \
 	natfeat/nfosmesa.cpp natfeat/nfosmesa.h \
-	natfeat/osmesa_context.cpp natfeat/osmesa_context.h
+	natfeat/osmesa_context.cpp natfeat/osmesa_context.h \
+	natfeat/nfosmesa_macros.h natfeat/nfosmesa_impl.h \
+	natfeat/nfosmesa_calls.cpp natfeat/nfosmesa_init.cpp
 endif
 
 if NFJPEG_SUPPORT
@@ -487,6 +520,15 @@ if ENABLE_SERIALUNIX
 aranym_SOURCES += serial_port.cpp
 endif
 
+if SDL_STATIC
+if ENABLE_SDL2
+$(SDL_STATIC_LIB)::
+	$(MAKE) -C $(top_builddir)/SDL2
+else
+$(SDL_STATIC_LIB)::
+	$(MAKE) -C $(top_builddir)/SDL1
+endif
+endif
 
 aranym_rc_i386.o: $(srcdir)/Unix/cygwin/aranym.rc
 	$(WINDRES) -o $@ --output-format coff --target pe-i386 $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $< 
@@ -501,7 +543,7 @@ aratapif_SOURCES = Unix/aratapif.c
 # previously, the executables where built in the top level
 # directory, and some external build scripts (e.g. rpm) excpect
 # them there. Remove this copy once the scripts have been updated
-aranym$(EXEEXT): $(aranym_OBJECTS) $(aranym_DEPENDENCIES) $(EXTRA_aranym_DEPENDENCIES) 
+aranym$(EXEEXT): $(aranym_OBJECTS) $(SDL_STATIC_LIB) $(aranym_DEPENDENCIES) $(EXTRA_aranym_DEPENDENCIES)
 	@rm -f $@
 	$(AM_V_CXXLD)$(CXXLINK) $(aranym_OBJECTS) $(aranym_LDADD) $(LIBS)
 if OS_TYPE_beos
@@ -535,6 +577,13 @@ endif
 if FULLMMU
 	cd "$(DESTDIR)$(bindir)" && mv aranym$(EXEEXT) aranym-mmu$(EXEEXT)
 endif
+
+
+# compile this separately without debug information,
+# since g++ needs ridicoulus long to generate them,
+# and sometimes even aborts with out-of-memory
+natfeat/nfosmesa_init.o: natfeat/nfosmesa_init.cpp
+	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS) $(AM_CXXFLAGS) $(CXXFLAGS) -g0 -c -o $@ $<
 
 
 $(APP_BUNDLE): $(APP)
@@ -579,6 +628,9 @@ EXTRA_DIST += \
 	Unix/MacOSX/bpf_helper.c \
 	gui-sdl/genmaptab.c \
 	gui-sdl/fntconv.c \
+	gui-sdl/aranym08.txt \
+	gui-sdl/aranym09.txt \
+	gui-sdl/aranym10.txt \
 	$(srcdir)/gui-osx/*.lproj \
 	gui-osx/Info.plist \
 	gui-osx/aranym.icns \
@@ -604,5 +656,29 @@ m68kdisasm: disasm-main.cpp disasm-glue.cpp disasm-builtin.cpp
 cdromtest: $(srcdir)/cdromtest.cpp $(srcdir)/natfeat/nfcdrom.cpp $(srcdir)/natfeat/nfcdrom_sdl.cpp $(srcdir)/natfeat/nfcdrom_linux.cpp $(srcdir)/natfeat/nfcdrom_win32.cpp
 	$(AM_V_CC)$(CXX) $(LDFLAGS) $(CXXFLAGS) $(CPPFLAGS) $(DEFS) $(WFLAGS) $(CFLAGS) $(ARCHFLAGS) -o $@ $(srcdir)/cdromtest.cpp $(LIBS)
 
-CLEANFILES = cdromtest$(EXEEXT) m68kdisasm$(EXEEXT)
+CLEANFILES = cdromtest$(EXEEXT) m68kdisasm$(EXEEXT) $(BUILT_SOURCES)
 
+# AArch64 JIT compiler (--enable-arm64-jit)
+EXTRA_DIST += \
+	uae_cpu/compiler/arm64/SOURCE.json \
+	uae_cpu/compiler/arm64/aarch64.h \
+	uae_cpu/compiler/arm64/aranym_arm64.cpp \
+	uae_cpu/compiler/arm64/aranym_arm64.h \
+	uae_cpu/compiler/arm64/codegen_arm64.cpp \
+	uae_cpu/compiler/arm64/codegen_arm64.h \
+	uae_cpu/compiler/arm64/compemu_arm.cpp \
+	uae_cpu/compiler/arm64/compemu_arm.h \
+	uae_cpu/compiler/arm64/compemu_fpp_arm.cpp \
+	uae_cpu/compiler/arm64/compemu_midfunc_arm.h \
+	uae_cpu/compiler/arm64/compemu_midfunc_arm2.h \
+	uae_cpu/compiler/arm64/compemu_midfunc_arm64.cpp \
+	uae_cpu/compiler/arm64/compemu_midfunc_arm64_2.cpp \
+	uae_cpu/compiler/arm64/compemu_support_arm.cpp \
+	uae_cpu/compiler/arm64/compstbl_arm.cpp \
+	uae_cpu/compiler/arm64/comptbl_arm.h \
+	uae_cpu/compiler/arm64/flags_arm.h \
+	uae_cpu/compiler/arm64/gencomp_arm.c \
+	uae_cpu/compiler/arm64/jit_trap_policy.h \
+	uae_cpu/compiler/arm64/native_flags.h \
+	uae_cpu/compiler/arm_fpu.h \
+	$(empty)

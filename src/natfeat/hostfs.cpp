@@ -600,13 +600,15 @@ int32 HostFs::dispatch(uint32 fncode)
 
 		case DEV_SELECT:
 			D(bug("%s", "fs_dev_select"));
-			D(bug("fs_dev_select - TODO: NOT IMPLEMENTED!"));
-			ret = TOS_E_OK;
+			/* return code is number of bytes ready to be read/written */
+			/* we're always ready to read/write */
+			ret = 1;
 			break;
 
 		case DEV_UNSELECT:
 			D(bug("%s", "fs_dev_unselect"));
-			D(bug("fs_dev_unselect - TODO: NOT IMPLEMENTED!"));
+			/* nothing do be done here */
+			/* driver function is declared void; return code does not matter */
 			ret = TOS_E_OK;
 			break;
 
@@ -632,7 +634,7 @@ void HostFs::flushXFSC( XfsCookie *fc, memptr filep )
 	WriteInt32( filep	 , fc->xfs );
 	WriteInt16( filep + 4, fc->dev );
 	WriteInt16( filep + 6, fc->aux );
-	WriteInt32( filep + 8, (uint32)MAPVOIDPTO32( fc->index ) );
+	WriteInt32( filep + 8, MAPVOIDPTO32( fc->index ) );
 }
 
 void HostFs::fetchXFSF( ExtFile *extFile, memptr filep )
@@ -835,7 +837,7 @@ int HostFs::flagsMint2Host(uint16 flags)
 		res |= O_TRUNC;
 	if (flags & 0x800)
 		res |= O_EXCL;
-	if (flags & 0x1000)
+	if (flags & 0x008)
 		res |= O_APPEND;
 	if (flags & 0x100)
 		res |= O_NONBLOCK;
@@ -865,7 +867,7 @@ int16 HostFs::flagsHost2Mint(int flags)
 	if (flags & O_EXCL)
 		res |= 0x800;
 	if (flags & O_APPEND)
-		res |= 0x1000;
+		res |= 0x008;
 	if (flags & O_NONBLOCK)
 		res |= 0x100;
 	if (flags & O_NOCTTY)
@@ -954,7 +956,7 @@ void HostFs::transformFileName( char* dest, const char* source )
 
 		// hash value hex string as the unique shortenning
 		char hashString[10];
-		sprintf( hashString, "%08x", hashValue );
+		snprintf(hashString, sizeof(hashString), "%08x", hashValue );
 		hashString[5] = '~';
 		char *hashStr = &hashString[5];
 
@@ -991,7 +993,7 @@ void HostFs::transformFileName( char* dest, const char* source )
 			// and the extension
 			extLen = MIN(3,extLen);
 			dest[nameLen] = '.';
-			strncpy(&dest[nameLen+1], dot, extLen);
+			memcpy(&dest[nameLen+1], dot, extLen);
 		}
 
 		dest[ nameLen+extLen+1 ] = '\0';
@@ -1270,6 +1272,52 @@ int32 HostFs::xfs_readlabel(XfsCookie * dir, memptr buff, int16 len) {
 }
 
 
+/*
+ * On cygwin, the paths of the hostfs are in Windows syntax (C:/...), so
+ * that the users can give them that way. But cygwin handles all such
+ * paths as if they were mounted "noacl": it then only fakes the POSIX
+ * permissions in stat(), and chmod(), open() and mkdir() change only the
+ * read-only attribute. So use a posix path for those calls (#22, #112).
+ */
+#ifdef __CYGWIN__
+static int cyg_lstat(const char *fpathName, struct stat *statBuf)
+{
+	char path[1024];
+
+	safe_strncpy(path, fpathName, sizeof(path));
+	return lstat(cygwin_path_to_posix(path, sizeof(path)), statBuf);
+}
+
+static int cyg_chmod(const char *fpathName, mode_t mode)
+{
+	char path[1024];
+
+	safe_strncpy(path, fpathName, sizeof(path));
+	return chmod(cygwin_path_to_posix(path, sizeof(path)), mode);
+}
+
+static int cyg_creat(const char *fpathName, int flags, mode_t mode)
+{
+	char path[1024];
+
+	safe_strncpy(path, fpathName, sizeof(path));
+	return open(cygwin_path_to_posix(path, sizeof(path)), flags, mode);
+}
+
+static int cyg_mkdir(const char *fpathName, mode_t mode)
+{
+	char path[1024];
+
+	safe_strncpy(path, fpathName, sizeof(path));
+	return mkdir(cygwin_path_to_posix(path, sizeof(path)), mode);
+}
+#else
+#define cyg_lstat lstat
+#define cyg_chmod chmod
+#define cyg_creat open
+#define cyg_mkdir(path, mode) HostFilesys::makeDir(path, mode)
+#endif
+
 int32 HostFs::xfs_mkdir( XfsCookie *dir, memptr name, uint16 mode )
 {
 	char fname[MAXPATHNAMELEN];
@@ -1278,7 +1326,7 @@ int32 HostFs::xfs_mkdir( XfsCookie *dir, memptr name, uint16 mode )
 	char fpathName[MAXPATHNAMELEN];
 	cookie2Pathname( dir, fname, fpathName );
 
-	if ( HostFilesys::makeDir( (char*)fpathName, mode ) )
+	if ( cyg_mkdir( fpathName, mode ) )
 		return errnoHost2Mint(errno,TOS_EFILNF);
 
 	return TOS_E_OK;
@@ -1317,12 +1365,13 @@ int32 HostFs::xfs_creat( XfsCookie *dir, memptr name, uint16 mode, int16 flags, 
 	*fc = *dir;
 	fc->index = 0;
 
-	int fd = open( fpathName, O_CREAT|O_EXCL|O_WRONLY|O_BINARY, mode );
+	int fd = cyg_creat( fpathName, O_CREAT|O_EXCL|O_WRONLY|O_BINARY, mode );
 	if (fd < 0)
 		return errnoHost2Mint(errno,TOS_EFILNF);
 	close( fd );
 
-	XfsFsFile *newFsFile = new XfsFsFile();	MAPNEWVOIDP( newFsFile );
+	XfsFsFile *newFsFile = new XfsFsFile();
+	MAPNEWVOIDP( newFsFile );
 	newFsFile->name = strdup( fname );
 	newFsFile->refCount = 1;
 	newFsFile->childCount = 0;
@@ -1583,7 +1632,7 @@ int32 HostFs::xfs_symlink( XfsCookie *dir, memptr fromname, memptr toname )
 			{
 				// undo a possible _unx2dos() conversion from MiNTlib
 				if (toupper(ftoName[0]) == 'U' && ftoName[1] == ':')
-					strcpy(ftoName, ftoname + 2);
+					memmove(ftoName, ftoName + 2, strlen(ftoName + 2) + 1);
 			}
 		} else
 		{
@@ -1958,10 +2007,25 @@ int32 HostFs::xfs_rewinddir( XfsDir *dirh )
 	return TOS_E_OK;
 }
 
+/*
+ * The owner and group of the host files mean nothing on the Atari side
+ * (on Windows, cygwin even derives them from the account SIDs), so
+ * [HOSTFS] UID and GID can override them for all files (#75).
+ */
+static uint32 atariUid(uid_t uid)
+{
+	return bx_options.aranymfs.uid >= 0 ? (uint32)bx_options.aranymfs.uid : (uint32)uid;
+}
+
+static uint32 atariGid(gid_t gid)
+{
+	return bx_options.aranymfs.gid >= 0 ? (uint32)bx_options.aranymfs.gid : (uint32)gid;
+}
+
 int32 HostFs::host_stat64( XfsCookie *fc, const char *fpathName, struct stat *statBuf ) {
 
 	(void) fc;
-	if ( lstat(fpathName, statBuf) )
+	if ( cyg_lstat(fpathName, statBuf) )
 		return errnoHost2Mint(errno,TOS_EFILNF);
 
 	return TOS_E_OK;
@@ -1977,10 +2041,13 @@ void HostFs::convert_to_xattr( ExtDrive *drv, const struct stat *statBuf, memptr
 
 	/* UWORD reserved1 */  WriteInt16( xattrp +	 8, 0 );
 	/* UWORD nlink	   */  WriteInt16( xattrp + 10, statBuf->st_nlink );
-	/* UWORD uid	   */  WriteInt16( xattrp + 12, statBuf->st_uid );	 // FIXME: this is Linux's one
-	/* UWORD gid	   */  WriteInt16( xattrp + 14, statBuf->st_gid );	 // FIXME: this is Linux's one
+	/* UWORD uid	   */  WriteInt16( xattrp + 12, atariUid(statBuf->st_uid) );
+	/* UWORD gid	   */  WriteInt16( xattrp + 14, atariGid(statBuf->st_gid) );
+	if ((uint64)statBuf->st_size >= 0x100000000ULL)
+	/* LONG	 size	   */  WriteInt32( xattrp + 16, 0xFFFFFFFFUL);
+	else
 	/* LONG	 size	   */  WriteInt32( xattrp + 16, statBuf->st_size );
-	unsigned long blksize, blocks;
+	uint64 blksize, blocks;
 #ifdef __MINGW32__
 	blksize = 512 ; // FIXME: I just made up the number
 #else
@@ -1997,6 +2064,8 @@ void HostFs::convert_to_xattr( ExtDrive *drv, const struct stat *statBuf, memptr
 #else
 	blocks = (statBuf->st_blocks * 512 + blksize - 1) / blksize;
 #endif
+	if (blocks >= 0x100000000ULL)
+		blocks = 0xFFFFFFFFUL;
 	/* LONG	 nblocks   */  WriteInt32( xattrp + 24, blocks );
     if (drv->fsFlags & FS_EXT_3)
     {
@@ -2054,8 +2123,8 @@ void HostFs::convert_to_stat64( ExtDrive *drv, const struct stat *statBuf, mempt
 	/* ULONG    ino	   */  WriteInt32( statp +  8, statBuf->st_ino ); // FIXME: this is Linux's one
 	/* ULONG    mode   */  WriteInt32( statp + 12, modeHost2Mint(statBuf->st_mode) ); // FIXME: convert???
 	/* ULONG    nlink  */  WriteInt32( statp + 16, statBuf->st_nlink );
-	/* ULONG    uid	   */  WriteInt32( statp + 20, statBuf->st_uid ); // FIXME: this is Linux's one
-	/* ULONG    gid	   */  WriteInt32( statp + 24, statBuf->st_gid ); // FIXME: this is Linux's one
+	/* ULONG    uid	   */  WriteInt32( statp + 20, atariUid(statBuf->st_uid) );
+	/* ULONG    gid	   */  WriteInt32( statp + 24, atariGid(statBuf->st_gid) );
 	/* LLONG    rdev   */  WriteInt64( statp + 28, statBuf->st_rdev ); // FIXME: this is Linux's one
 
 	/*    atime   */ WriteInt64( statp + 36,   statBuf->st_atime );
@@ -2134,7 +2203,7 @@ int32 HostFs::xfs_chattr( XfsCookie *fc, int16 attr )
 
 	// perform the link stat itself
 	struct stat statBuf;
-    if ( lstat( fpathName, &statBuf ) )
+    if ( cyg_lstat( fpathName, &statBuf ) )
 		return errnoHost2Mint( errno, TOS_EACCDN );
 
     mode_t newmode;
@@ -2143,7 +2212,7 @@ int32 HostFs::xfs_chattr( XfsCookie *fc, int16 attr )
     else
 		newmode = statBuf.st_mode | ( S_IWUSR | S_IWGRP | S_IWOTH );
     if ( newmode != statBuf.st_mode &&
-		 chmod( fpathName, newmode ) )
+		 cyg_chmod( fpathName, newmode ) )
 		return errnoHost2Mint( errno, TOS_EACCDN );
 
 	return TOS_E_OK;
@@ -2160,7 +2229,7 @@ int32 HostFs::xfs_chmod( XfsCookie *fc, uint16 mode )
     D(bug( "HOSTFS: fs_chmod (NOT TESTED)\n"
 		   "  CANNOT WORK CORRECTLY UNTIL uid AND gid AT MiNT ARE SAME LIKE AT UNIX!)\n" ));
 
-    if ( chmod( fpathName, mode ) )
+    if ( cyg_chmod( fpathName, modeMint2Host(mode) ) )
 		return errnoHost2Mint( errno, TOS_EACCDN );
 
 	return TOS_E_OK;
@@ -2184,7 +2253,8 @@ int32 HostFs::xfs_root( uint16 dev, XfsCookie *fc )
 	fc->xfs = fc->drv->fsDrv;
 	fc->dev = dev;
 	fc->aux = 0;
-	fc->index = new XfsFsFile(); MAPNEWVOIDP( fc->index );
+	fc->index = new XfsFsFile();
+	MAPNEWVOIDP( fc->index );
 
 	fc->index->parent = NULL;
 	fc->index->name = fc->drv->hostRoot;
@@ -2295,7 +2365,7 @@ int32 HostFs::xfs_lookup( XfsCookie *dir, memptr name, XfsCookie *fc )
 		D(bug( "HOSTFS: fs_lookup stat: %s", fpathName ));
 
 		struct stat statBuf;
-		if ( lstat( fpathName, &statBuf ) ) {
+		if ( cyg_lstat( fpathName, &statBuf ) ) {
 			delete newFsFile;
 			return errnoHost2Mint( errno, TOS_EFILNF );
 		}
@@ -2470,7 +2540,7 @@ int32 HostFs::xfs_fscntl ( XfsCookie *dir, memptr name, int16 cmd, int32 arg)
 			break;
 
 		case MINT_FUTIME:
-			// Mintlib calls the dcntl(FUTIME_ETC, filename) first (below),
+			// Mintlib calls the dcntl(FUTIME_UTC, filename) first (below),
 			// but other libs might not know.
 		{
 			char fpathName[MAXPATHNAMELEN];
@@ -2491,8 +2561,13 @@ int32 HostFs::xfs_fscntl ( XfsCookie *dir, memptr name, int16 cmd, int32 arg)
 			{
 				t_set.actime  = ReadInt32( arg );
 				t_set.modtime = ReadInt32( arg + 4 );
+#if 0 /* the kernel has already converted the dos-style timestamp; see https://github.com/freemint/freemint/blob/01d046089918c3126129926acf36cbe09271c1db/sys/dosdir.c#L1669 */
 				t_set.actime = datetime2utc(t_set.actime) - gmtoff(t_set.actime);
 				t_set.modtime = datetime2utc(t_set.modtime) - gmtoff(t_set.modtime);
+#else
+				t_set.actime = t_set.actime - mint_fake_gmtoff(t_set.actime);
+				t_set.modtime = t_set.modtime - mint_fake_gmtoff(t_set.modtime);
+#endif
 			} else
 			{
 				t_set.actime = t_set.modtime = time(NULL);
@@ -2597,8 +2672,13 @@ int32 HostFs::xfs_dev_ioctl ( ExtFile *fp, int16 mode, memptr buff)
 				{
 					ts[0].tv_sec = ReadInt32(buff);
 					ts[1].tv_sec = ReadInt32(buff + 4);
+#if 0 /* the kernel has already converted the dos-style timestamp; see https://github.com/freemint/freemint/blob/01d046089918c3126129926acf36cbe09271c1db/sys/dosfile.c#L599 */
 					ts[0].tv_sec = datetime2utc(ts[0].tv_sec) - gmtoff(ts[0].tv_sec);
 					ts[1].tv_sec = datetime2utc(ts[1].tv_sec) - gmtoff(ts[1].tv_sec);
+#else
+					ts[0].tv_sec = ts[0].tv_sec - mint_fake_gmtoff(ts[0].tv_sec);
+					ts[1].tv_sec = ts[1].tv_sec - mint_fake_gmtoff(ts[1].tv_sec);
+#endif
 				} else
 				{
 					ts[0].tv_sec = ts[1].tv_sec = time(NULL);
@@ -2635,8 +2715,10 @@ int32 HostFs::xfs_dev_ioctl ( ExtFile *fp, int16 mode, memptr buff)
 				{
 					ts[0].tv_sec = ReadInt32(buff);
 					ts[1].tv_sec = ReadInt32(buff + 4);
+#if 0
 					ts[0].tv_sec -= mint_fake_gmtoff(ts[0].tv_sec);
 					ts[1].tv_sec -= mint_fake_gmtoff(ts[1].tv_sec);
+#endif
 				} else
 				{
 					ts[0].tv_sec = ts[1].tv_sec = time(NULL);
@@ -2787,26 +2869,26 @@ int32 HostFs::xfs_dev_ioctl ( ExtFile *fp, int16 mode, memptr buff)
 
 int32 HostFs::xfs_dupcookie( XfsCookie *newCook, XfsCookie *oldCook )
 {
-    XfsFsFile *fs = new XfsFsFile();
+	XfsFsFile *fs = new XfsFsFile();
 
-    if ( ( fs->parent = oldCook->index->parent ) != NULL ) {
-        if ( (fs->name = strdup(oldCook->index->name)) == NULL ) {
-            D(bug( "HOSTFS: fs_dupcookie: strdup() failed!" ));
-            delete fs;
-            return TOS_ENSMEM;
-        }
-        fs->parent->childCount++;
-    } else
-        fs->name = oldCook->drv->hostRoot;
+	if ( ( fs->parent = oldCook->index->parent ) != NULL ) {
+		if ( (fs->name = strdup(oldCook->index->name)) == NULL ) {
+			D(bug( "HOSTFS: fs_dupcookie: strdup() failed!" ));
+			delete fs;
+			return TOS_ENSMEM;
+		}
+		fs->parent->childCount++;
+	} else
+		fs->name = oldCook->drv->hostRoot;
 
 	MAPNEWVOIDP( fs );
-    fs->refCount = 1;
-    fs->childCount = 0; /* don't heritate childs! */
+	fs->refCount = 1;
+	fs->childCount = 0; /* don't heritate childs! */
 
-    *newCook = *oldCook;
-    newCook->index = fs;
+	*newCook = *oldCook;
+	newCook->index = fs;
 
-    return TOS_E_OK;
+	return TOS_E_OK;
 }
 
 
@@ -2872,7 +2954,22 @@ int32 HostFs::xfs_native_init( int16 devnum, memptr mountpoint, memptr hostroot,
 	 * for drivers that are not running under mint,
 	 * report our current timezone (in the filesys.res1 field)
 	 */
+#if defined(__FreeBSD__) || 1
+	/*
+	 * FreeBSD does not have that global variable.
+	 * Maybe others, too.
+	 */
+	{
+		time_t t;
+		int32_t offset;
+		
+		t = time(0);
+		offset = -gmtoff(t);
+		WriteInt32(filesys + 136, offset);
+	}
+#else
 	WriteInt32(filesys + 136, timezone);
+#endif
 
 	int16 dnum = -1;
 	size_t len = strlen( fmountPoint );
@@ -2891,7 +2988,7 @@ int32 HostFs::xfs_native_init( int16 devnum, memptr mountpoint, memptr hostroot,
 		len -= 2;
 	}
 	strd2upath(fmountPoint, fmountPoint);
-	if (len > 0 && fmountPoint[len - 1] != '/')
+	if (len > 0 && len < sizeof(fmountPoint) - 1 && fmountPoint[len - 1] != '/')
 		strcat(fmountPoint, "/");
 	drv->mountPoint = strdup( fmountPoint );
 	

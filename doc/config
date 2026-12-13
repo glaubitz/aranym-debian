@@ -11,6 +11,8 @@ Floppy = /dev/fd0
 TOS = ROM
 
 # location of EmuTOS (can be full path, relative to config file or relative to HOME directory)
+# If no operating system is found, emutos-aranym.img is downloaded into the
+# ARAnyM configuration folder (~/.aranym, or the program folder if portable)
 EmuTOS = emutos-aranym.img
 
 # location of FreeMiNT kernel (full path)
@@ -24,6 +26,9 @@ BootDrive =
 
 # UTC (GMT) or localtime? Set GMT for Linux-m68k or FreeMiNT with timezones
 GMTime = No
+
+# Snapshots use older BMP format (more compatible) or newer BMP format
+SnapshotOlderFormat = Yes
 
 
 # Hotkeys: invoke certain ARAnyM functions by pressing a key combination
@@ -39,7 +44,7 @@ Quit = LS+Pause
 Reboot = LC+Pause
 
 # free mouse and keyboard focus - mouse can leave the ARAnyM window
-Ungrab = LS+LC+LA+Escape
+Ungrab = LC+LA+g
 
 # call the internal debugger (if compiled in)
 Debug = LA+Pause
@@ -52,8 +57,16 @@ Fullscreen = ScrollLock
 
 
 [STARTUP]
-# grab mouse at ARAnyM startup
-GrabMouse = Yes
+# Yes: grab the mouse at ARAnyM startup. Release it with the Ungrab hotkey
+#      (see [HOTKEYS]) or, by default, the middle mouse button.
+# No:  do not grab the mouse at startup (a left click into the window grabs
+#      it), and let it move in and out of the window freely: it is released
+#      when the mouse pointer reaches the edge of the window, and grabbed
+#      again when the host mouse pointer comes back into the focused window.
+#      Grabbing it again automatically needs a TOS that reports the Atari
+#      mouse position to ARAnyM: EmuTOS, or the TOS 4.04 patched by ARAnyM.
+#      (This replaces the old AutoGrabMouse setting, which no longer exists.)
+GrabMouse = No
 
 # start ARAnyM with debugger
 Debugger = No
@@ -84,6 +97,8 @@ JITCacheSize = 8192
 JITLazyFlush = 1
 
 # disable compiling of certain instructions (16-bit mask)
+# can be a list of single opcodes, opcode ranges, or
+# FPU instruction names, separated by a comma
 JITBlackList = 
 
 # ???
@@ -140,6 +155,12 @@ ReadOnly = No
 # Format: GEMDOS drive = host path
 # Range: A-Z
 [HOSTFS]
+# Owner (UID) and group (GID) that the files of all the host drives below
+# show on the Atari side, e.g. 0 for root in FreeMiNT. -1 (the default)
+# shows the owner and group of the files on the host.
+UID = -1
+GID = -1
+
 A = 
 B = 
 C = 
@@ -240,6 +261,7 @@ LibOSMesa = libOSMesa.so
 #  file -> Output to file
 #  x86 -> Hardware access under Linux/X86
 #  parport -> Use /dev/parport device under Linux
+#  pipe -> -> pipe output to program, eg. lpr
 Type = file
 # Output to file: filename, stdout, or stderr
 File = stderr
@@ -247,6 +269,8 @@ File = stderr
 #  File = stderr
 # Linux parport device for Type=parport
 Parport = /dev/parport0
+# program to run for Type=pipe
+Program = lpr -T "ARAnyM output"
 
 
 [NATFEATS]

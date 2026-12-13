@@ -32,12 +32,15 @@
 #include <cstdlib>
 #include <cstring>
 #include "SDL_compat.h"
+#include "audio_conv.h"
 
 #define ZMAGXSND_BUFSIZE 4096
 
 extern "C" {
 	static SDL_AudioStatus playing;
-	static SDL_AudioCVT	cvt;
+	static AudioCVTSpace	cvtSpace;	/* see audio_conv.h */
+	static SDL_AudioCVT	&cvt = cvtSpace.cvt;
+	static double cvt_len_ratio = 1.0;	/* cvt.len_ratio */
 	static uint32 cvt_buf_len;
 
 	static void audio_callback(void *userdata, uint8 * stream, int len)
@@ -54,7 +57,7 @@ extern "C" {
 
 		if (cvt.needed) {
 			/* Convert Atari audio to host audio */
-			par->len = (uint32 ) (len / cvt.len_ratio);
+			par->len = (uint32 ) (len / cvt_len_ratio);
 			if (par->len > ZMAGXSND_BUFSIZE) {
 				par->len = ZMAGXSND_BUFSIZE;
 			}
@@ -120,7 +123,7 @@ void AUDIODriver::reset()
 
 int32 AUDIODriver::dispatch(uint32 fncode)
 {
-	int32 ret = 1;
+	int32 ret;
 
 	switch (fncode) {
 		// NEEDED functions
@@ -139,6 +142,14 @@ int32 AUDIODriver::dispatch(uint32 fncode)
 				host->audio.obtained.channels,
 				host->audio.obtained.freq
 			);
+			cvt_len_ratio = audio_len_ratio(
+				(uint16)getParameter(1),
+				(uint8)getParameter(2),
+				getParameter(0),
+				host->audio.obtained.format,
+				host->audio.obtained.channels,
+				host->audio.obtained.freq
+			);
 			AudioParameters.buffer = getParameter(4);
 			AudioParameters.freq = getParameter(0);
 			AudioParameters.len = 0;
@@ -149,6 +160,7 @@ int32 AUDIODriver::dispatch(uint32 fncode)
 		case 2:					// CloseAudio
 			D(bug("Audio: CloseAudio"));
 			playing = SDL_AUDIO_STOPPED;
+			ret = 1;
 			break;
 
 		case 3:					// PauseAudio
@@ -158,6 +170,7 @@ int32 AUDIODriver::dispatch(uint32 fncode)
 			} else {
 				playing = SDL_AUDIO_PAUSED;
 			}
+			ret = 1;
 			break;
 
 		case 4:					// AudioStatus
@@ -168,6 +181,7 @@ int32 AUDIODriver::dispatch(uint32 fncode)
 		case 5:					// AudioVolume
 			AudioParameters.volume = (uint16)getParameter(0);
 			D(bug("Audio: AudioVolume: %d", AudioParameters.volume));
+			ret = AudioParameters.volume;
 			break;
 
 		case 6:					// LockAudio         
@@ -199,13 +213,12 @@ int32 AUDIODriver::dispatch(uint32 fncode)
 			D(bug("Audio: GetAudioLen: %d", AudioParameters.len));
 			ret = AudioParameters.len;
 			break;
+
 		// not implemented functions
 		default:
 			D(bug("Audio: Unknown %d", fncode));
+			ret = -32;
+			break;
 	}
 	return ret;
 }
-
-/*
-vim:ts=4:sw=4:
-*/

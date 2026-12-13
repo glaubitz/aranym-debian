@@ -38,11 +38,9 @@
 #include "audio_dma.h"
 #include "audio_crossbar.h"
 #include "joypads.h"
-#include "scc.h"
 
+class SCC;
 extern Parallel *parallel;
-
-extern Serial *serial;
 
 extern uae_u32 vram_addr;
 
@@ -52,7 +50,7 @@ void HWReset(void);
 
 ARADATA *getARADATA(void);
 MFP *getMFP(void);
-IKBD *getIKBD(void);
+inline IKBD *getIKBD(void) { return ikbd; }
 MIDI *getMIDI(void);
 YAMAHA *getYAMAHA(void);
 VIDEL *getVIDEL(void);

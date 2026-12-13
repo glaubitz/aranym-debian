@@ -34,6 +34,7 @@
 /*--- Defines ---*/
 
 #define EINVFN	-32
+#define BULK_TRANSFER_TIMEOUT	2000 /* in ms */
 
 #define min1_t(type,x,y)	\
 	({ type __x = (x); type __y = (y); __x < __y ? __x : __y; })
@@ -192,6 +193,7 @@ int number_ports_used;
 int reset_flag;
 roothub_t roothub;
 uint32 port_status[NUMBER_OF_PORTS];
+unsigned int dev_uncfg; /* index of the unconfigured device */
 
 static libusb_device **devs;
 static libusb_device *dev;
@@ -291,6 +293,7 @@ int usbhost_release_device(int virtdev_index)
 		if (r < 0) {
 			D(bug("USBHost: Releasing interface %d failed", if_index));
 		}
+		libusb_attach_kernel_driver(devh[dev_index], if_index);
 	}
 	virtual_device[virtdev_index].connected = false;
 	port_number = virtual_device[virtdev_index].port_number;
@@ -366,7 +369,10 @@ claim:	r = libusb_claim_interface(devh[dev_index], if_index);
 		virtual_device[virtdev_index].port_number = i;
 		break;
 	}
-
+	/* We need to save the index of this device because until it is
+	 * configured the USB stack will reference it as device index 0
+	 */
+	dev_uncfg = dev_index;
 	fill_port_status(virtual_device[virtdev_index].port_number, virtual_device[virtdev_index].connected);
 
 	return r;
@@ -422,8 +428,12 @@ void usbhost_init_libusb(void)
 		return;
 	}
 
+#if defined(LIBUSB_API_VERSION) && (LIBUSB_API_VERSION >= 0x01000106)
+	libusb_set_option(NULL, LIBUSB_OPTION_LOG_LEVEL, LIBUSB_LOG_LEVEL_INFO);
+#else
 	libusb_set_debug(NULL, 3);
-	
+#endif
+
 	for (int i = 0; i < USB_MAX_DEVICE; i++) {
 		virtual_device[i].connected = false;
 		virtual_device[i].virtdev_available = false;
@@ -592,7 +602,8 @@ int32 USBHost::aranym_submit_rh_msg(uint32 pipe, memptr buffer, int32 transfer_l
 					break;
 
 				case RH_PORT_RESET:
-					port_status[wIndex - 1] |= RH_PS_PRS;
+					/* Fake port reset */
+					port_status[wIndex - 1] |= (RH_PS_PPS | RH_PS_PES);
 					len = 0;
 					break;
 
@@ -602,6 +613,7 @@ int32 USBHost::aranym_submit_rh_msg(uint32 pipe, memptr buffer, int32 transfer_l
 					break;
 
 				case RH_PORT_ENABLE:
+					port_status[wIndex - 1] |= RH_PS_PES;
 					len = 0;
 					break;
 
@@ -775,11 +787,18 @@ int32 USBHost::submit_control_msg(uint32 pipe, memptr buffer,
 		r = -1;
 	}
 	else {
-		for (i = 0; i < NUMBER_OF_PORTS; i++) {
-			if (roothub.port[i].atari_dev_idx == devnum) {
-				dev_idx = roothub.port[i].libusb_dev_idx;
-				D(bug("USBHost: dev_idx %d ", dev_idx));
-				break;
+		/* From the ATARI side unconfigured devices have special index 0,
+		 * we need to translate it to the index given to the device by the host
+		 */
+		if (devnum == 0)
+			dev_idx = dev_uncfg;
+		else {
+			for (i = 0; i < NUMBER_OF_PORTS; i++) {
+				if (roothub.port[i].atari_dev_idx == devnum) {
+					dev_idx = roothub.port[i].libusb_dev_idx;
+					D(bug("USBHost: dev_idx %d ", dev_idx));
+					break;
+				}
 			}
 		}
 		r = libusb_control_transfer(devh[dev_idx], bmRType, bReq, wValue, wIndex, tempbuff, wLength, 0);
@@ -800,8 +819,9 @@ int32 USBHost::submit_int_msg(uint32 /* pipe */, memptr /* buffer */,
 }
 
 
-int32 USBHost::submit_bulk_msg(uint32 pipe, memptr buffer, int32 len)
+int32 USBHost::submit_bulk_msg(uint32 pipe, memptr buffer, int32 len, int32 flags, uint32 timeout)
 {
+	UNUSED(flags);
 	D(bug("\nUSBHost: submit_bulk_msg()"));
 
 	uint8 *tempbuff;
@@ -833,8 +853,12 @@ int32 USBHost::submit_bulk_msg(uint32 pipe, memptr buffer, int32 len)
 		}
 	}
 
-	r = libusb_bulk_transfer(devh[dev_idx], endpoint, tempbuff, len, &transferred, 1000);
+	r = libusb_bulk_transfer(devh[dev_idx], endpoint, tempbuff, len, &transferred,
+				 timeout < BULK_TRANSFER_TIMEOUT ? BULK_TRANSFER_TIMEOUT : timeout);
 	D(bug("USBHost: return: %d len: %d transferred: %d", r, len, transferred));
+
+	if (r == 0 || r == LIBUSB_ERROR_TIMEOUT)
+		r = transferred;
 
 	return r;
 }
@@ -897,7 +921,7 @@ int32 USBHost::dispatch(uint32 fncode)
 			break;
 
 		case USBHOST_SUBMIT_BULK_MSG:
-			ret = submit_bulk_msg(getParameter(0), getParameter(1), getParameter(2));
+			ret = submit_bulk_msg(getParameter(0), getParameter(1), getParameter(2), getParameter(3), getParameter(4));
 			break;
 		default:
 			D(bug("USBHost: unimplemented function #%d", fncode));
@@ -923,33 +947,7 @@ USBHost::USBHost()
 
 USBHost::~USBHost()
 {
-	int i = USB_MAX_DEVICE - 1;
-	unsigned int port_number = 0;
-
 	if (init_flag) {
-		while (i >= 0) {
-			if (devh[i] != NULL) {
-			D(bug("USBHost: Trying to close device %d", i));
-
-			while (port_number < NUMBER_OF_PORTS) {
-				if (roothub.port[port_number].libusb_dev_idx == i) {
-					if (libusb_release_interface(devh[i], roothub.port[port_number].interface) < 0) {
-						D(bug("USBHost: unable to release device interface"));
-					}
-					if (libusb_attach_kernel_driver(devh[i], roothub.port[port_number].interface) < 0) {
-						D(bug("USBHost: unable to reattach kernel driver to interface"));
-					}
-					break;
-				}
-				port_number++;
-			}
-			libusb_close(devh[i]);
-			devh[i] = NULL;
-			D(bug("USBHost: %d device closed", i));
-			}
-			i--;
-		}
-
 		usbhost_free_usb_devices();
 		libusb_exit(NULL);
 	}

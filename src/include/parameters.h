@@ -37,6 +37,9 @@
 #ifndef ARANYMCONFIG
 # define ARANYMCONFIG	"config"
 #endif
+#define EMUTOS_FILENAME	"emutos-aranym.img"
+// downloaded into the config folder if no operating system is found
+#define EMUTOS_URL	"https://aranym.github.io/download/" EMUTOS_FILENAME
 #ifndef ARANYMNVRAM
 # define ARANYMNVRAM	"nvram"
 #endif
@@ -69,6 +72,8 @@ typedef struct {
 } bx_aranymfs_drive_t;
 typedef struct {
 	char symlinks[20];
+	int uid;	// owner reported to the Atari side, -1 = the host's
+	int gid;	// group reported to the Atari side, -1 = the host's
 	bx_aranymfs_drive_t drive[HOSTFS_MAX_DRIVES];
 } bx_aranymfs_options_t;
 
@@ -137,6 +142,7 @@ typedef struct {
   bool jitfpu;
   bool jitinline;
   bool jitdebug;
+  bool jit_update_pc;
   uint32 jitcachesize;
   uint32 jitlazyflush;
   char jitblacklist[512];
@@ -151,6 +157,7 @@ typedef struct {
 
 // Ethernet options
 typedef struct {
+  int intLevel;
   char type[32];
   char tunnel[16];
   char ip_host[16];
@@ -166,6 +173,12 @@ typedef struct {
 	char ramdisk[512];	/* /path/to/ramdisk[.gz] */
 	bool load_to_fastram;	/* load kernel to Fast RAM */
 } bx_lilo_options_t;
+
+// NetBSD options
+typedef struct {
+	char kernel[512];	/* /path/to/netbsd[.gz] */
+	char args[512];		/* command line arguments for kernel loader */
+} bx_netbsd_options_t;
 
 // Midi options
 typedef struct {
@@ -219,7 +232,9 @@ typedef struct {
 	char type[256];
 	char file[256];
 	char parport[256];
+	char program[256];
 	bool enabled;
+	uint32 timeout;
 } bx_parallel_options_t;
 
 // Serial port options
@@ -228,10 +243,21 @@ typedef struct {
 	bool enabled;
 } bx_serial_options_t;
 
+typedef enum {
+	MB_ignore,
+	MB_ungrab,
+	MB_setup,
+	MB_fullscreen,
+	MB_screenshot,
+	MB_eiffel,
+} MIDDLE_BUTTON;
+
 // Keyboard and mouse
 typedef struct {
   bool wheel_eiffel;	// eiffel compatible scancodes for mouse wheel
+  bool eiffel_single_bytes;	// single-byte scancode values instead of status frames
   bool altgr;			// real AltGr like on Milan
+  uint32 /* MIDDLE_BUTTON */ mbutton;
 } bx_ikbd_options_t;
 
 // Hotkeys
@@ -289,6 +315,7 @@ typedef struct {
   bx_opengl_options_t	opengl;
   bx_ethernet_options_t ethernet[MAX_ETH];
   bx_lilo_options_t		lilo;
+  bx_netbsd_options_t	netbsd;
   bx_midi_options_t		midi;
   bx_ikbd_options_t		ikbd;
   bx_nfcdrom_options_t	nfcdroms[ CD_MAX_DRIVES ];
@@ -310,6 +337,7 @@ typedef struct {
   bx_hotkeys_t		hotkeys;
   bool			newHardDriveSupport;
   char			snapshot_dir[512];
+  bool			snapshot_oldformat;
 } bx_options_t;
 
 extern bx_options_t bx_options;
@@ -319,10 +347,13 @@ extern uint32 FastRAMSize;	// Size of Fast-RAM
 #if FIXED_ADDRESSING
 extern uintptr fixed_memory_offset;	// Virtual address of atari memory
 #endif
+/* maximum FASTRAM possible (in MB) */
+#define MAX_FASTRAM (2032U)
 
 extern char *program_name;
 extern bool boot_emutos;
 extern bool boot_lilo;
+extern bool boot_netbsd;
 extern bool halt_on_reboot;
 
 extern bool decode_switches(int, char **);

@@ -74,7 +74,6 @@ extern void Exception (int, uaecptr);
 extern int in_exception_2;
 
 #define STRAM_END	0x0e00000UL	// should be replaced by global ROMBase as soon as ROMBase will be a constant
-#define ROM_END		0x0e80000UL	// should be replaced by ROMBase + RealROMSize if we are going to work with larger TOS ROMs than 512 kilobytes
 #define FastRAM_BEGIN	0x1000000UL	// should be replaced by global FastRAMBase as soon as FastRAMBase will be a constant
 #ifdef FixedSizeFastRAM
 #define FastRAM_SIZE	(FixedSizeFastRAM * 1024 * 1024)
@@ -159,7 +158,7 @@ static ALWAYS_INLINE void check_ram_boundary(uaecptr addr, int size, bool write)
 
 	// D(bug("BUS ERROR %s at $%x\n", (write ? "writing" : "reading"), addr));
 	regs.mmu_fault_addr = addr;
-	regs.mmu_ssw = ((size & 3) << 5) | (write ? 0 : (1 << 8));
+	regs.mmu_ssw = ((size & 3) << 5) | (write ? 0 : (1 << 8)); /* MMU_SW_RW */
 	breakpt();
 	THROW(2);
 }

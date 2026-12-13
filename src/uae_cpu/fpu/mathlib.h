@@ -648,6 +648,17 @@ PRIVATE inline uae_u32 FFPU get_quotient_sign(fpu_register const & ra, fpu_regis
 /* --- Math functions                                                     --- */
 /* -------------------------------------------------------------------------- */
 
+#ifdef __HAIKU__
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* Haiku seems to lack some declarations, even if the functions are there */
+extern long double exp10l(long double);
+#ifdef __cplusplus
+}
+#endif
+#endif
+
 #if defined(FPU_USE_ISO_C99) && (defined(USE_LONG_DOUBLE) || defined(USE_QUAD_DOUBLE))
 # ifdef HAVE_LOGL
 #  define fp_log	logl
@@ -756,7 +767,13 @@ PRIVATE inline uae_u32 FFPU get_quotient_sign(fpu_register const & ra, fpu_regis
 # define fp_pow		pow
 #endif
 #ifndef fp_pow10
-# define fp_pow10	pow10
+# if defined(HAVE_EXP10)
+#   define fp_pow10	exp10
+# elif defined(HAVE_POW10)
+#   define fp_pow10	pow10
+# else
+#   define fp_pow10(x)	fp_pow(LD(10.0), x)
+# endif
 #endif
 #ifndef fp_pow2
 # ifdef HAVE_POW2
@@ -1101,8 +1118,8 @@ PRIVATE inline fpu_extended fp_do_atanh(fpu_extended x)
 #define DEFINE_ROUND_FUNC(rounding_mode_str, rounding_mode)						\
 PRIVATE inline fpu_extended fp_do_round_to_ ## rounding_mode_str(fpu_extended __x)	\
 { \
-	register long double __value; \
-	register int __ignore; \
+	long double __value; \
+	int __ignore; \
 	volatile unsigned short __cw; \
 	volatile unsigned short __cwtmp; \
 	__asm __volatile ("fnstcw %3\n\t" \
@@ -1165,6 +1182,14 @@ DEFINE_ROUND_FUNC(zero, CW_RC_ZERO)
 DEFINE_ROUND_FUNC(nearest, CW_RC_NEAR)
 #endif
 
+#undef fp_round_to_even
+#ifdef HAVE_RINTL
+#define fp_round_to_even rintl
+#else
+#define fp_round_to_even fp_do_round_to_even
+DEFINE_ROUND_FUNC(even, CW_RC_NEAR)
+#endif
+
 #undef fp_ceil
 #define fp_ceil fp_do_round_to_plus_infinity
 
@@ -1188,6 +1213,10 @@ DEFINE_ROUND_FUNC(nearest, CW_RC_NEAR)
 
 #ifndef fp_round_to_nearest
 #define fp_round_to_nearest(x) ((int)((x) + 0.5))
+#endif
+
+#ifndef fp_round_to_even
+#define fp_round_to_even fp_round_to_nearest
 #endif
 
 #endif /* FPU_MATHLIB_H */

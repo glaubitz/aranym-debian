@@ -1,3 +1,388 @@
+2022/07/23
+Add experimental loader for netbsd kernel
+
+
+2021/07/05
+O_APPEND uses 0x08 in the kernel, not 0x1000
+
+
+2021/05/17
+Enhance ethernet debugging and move it to common code
+
+
+2021/04/10
+Fixing audio crackles and crash due to SDL2 usage.
+
+
+2021/03/20
+Introducing MacAranym-Latest.xcodeproj targeting only recent macOS versions
+(>10.15 and 64 bit only) based on SDL2 only
+
+
+2021/03/20
+Fixing keyboard layout issues for macOS builds using SDL2 framework
+
+
+2021/03/06
+Add support for 1MB EmuTOS images
+
+
+2021/03/04
+Workaround for math libraries that have neither exp10 nor pow10
+
+
+2021/03/04
+Workaround for FreeBSD, which is lacking the global timezone variable
+
+
+2020/09/01
+For official EmuTOS versions, version_string will be same as number;
+no need to print it twice
+
+
+2020/08/13
+Update for changed magic in EmuTOS extended ROM header
+
+
+2020/07/24
+Silence in audio_dma shold depend on format
+
+Fixes some glitches in Pupul (http://atari.daroou.fr/index.php?page=Pupul)
+
+
+2020/07/22
+Fix a bug in compiling shift instruction; the source register could
+be masked by 63
+
+
+2020/07/22
+Use symbolic names for arguments to genamode() in gencomp.c
+
+
+2020/07/06
+Workaround for Haiku which lacks declaration of exp10l()
+
+
+2020/07/06
+Rename HostExec::getc to getch to avoid problems with macro definitions
+
+
+2020/07/02
+Add commandline option --setup as alias for --gui
+
+
+2020/06/15
+Work around an "invisible border" on windows when initially grabbing the mouse
+
+
+2020/01/08
+Use round-to-even for FREM instruction
+
+
+2020/01/08
+Set excplicit integer bit when converting long double to double
+
+
+2020/01/06
+Fix FCMP when one of the inputs is NaN
+
+
+2019/12/30
+nfosmesa: workaround for kronos/eureka which do not always call
+glInit() to initialize the library
+
+
+2019/12/30
+nfosmesa: cosmetic fix for LDG libraries
+
+The "AND" macro was once used to generate the prototypes for the calls,
+but now isn't anymore; it appeared in the visible strings of the LDG
+infos
+
+
+2019/12/30
+Pipe output for parallel port is currently not implemented for MinGW
+
+
+2019/12/28
+nfosmesa: fix a few macros when compiled with FULLMMU
+
+
+2019/12/28
+nfosmesa: split implementation file to reduce compilation times
+
+Especially, compile the InitPointersGL() function separately
+without debug information, since that takes incredible long and
+sometimes even causes g++ to abort with out-of-memory
+
+
+2019/12/28
+nfosmesa: simplify debug code
+
+
+2019/12/28
+nfosmesa: move conversion macros to separate file
+
+
+2019/12/28
+nfosmesa: add some new functions
+
+
+2019/12/27
+nfosmesa: move decoding of arguments to member functions,
+to reduce the size of the big switch
+
+
+2019/12/26
+Avoid redirection of fcntl() to fcntl64() in 32bit builds,
+which is only available in glibc >= 2.28
+
+
+2019/12/25
+Update glibc wrapper to include new symbols from glibc 2.30
+
+
+2019/12/25
+Avoid deprecated libusb_set_debug
+
+
+2019/12/23
+Add -no-lto when trying to compile the floating point format test
+(needed on openSuSE Tumbleweed, and maybe others)
+
+
+2019/12/11
+Release shift keys when we are about to loose input focus,
+to avoid having stuck keys after alt-tabbing out of the window
+
+
+2019/12/11
+Print some info about SDL drivers in use
+
+
+2019/12/07
+Do not attempt to open the SDL gui when running headless
+
+
+2019/12/02
+Fix builds with --disable-gui
+
+
+2019/12/02
+Fix a build problem with SDL2 and --enable-nfosmesa
+
+Fixes https://github.com/aranym/aranym/issues/54
+
+
+2019/12/02
+Reject BMP files with invalid width/height
+
+
+2019/12/02
+Simplify scancode detection routine functions
+
+
+2019/11/08
+Add experimental code to compile TRAP instruction
+
+Deactivated for now since it does work yet completely
+
+
+2019/11/07
+Some simplifications
+
+
+2019/11/07
+In the disassembler, print some special addresses in cleartext
+
+
+2019/11/06
+Set MMU status word in sigsegv handler, for consistency
+
+
+2019/11/06
+Move generated code for RTE instruction to separate function
+
+
+2019/11/05
+X-flag is only in regflags, not regs
+
+
+2019/11/05
+Ifdef out some unused code
+
+
+2019/11/04
+Fix possible warnings
+
+
+2019/11/04
+Some code simplifications
+
+
+2019/11/04
+Add debug hooks to disassemble compiled code
+
+
+2019/11/04
+Remove duplicate type definition
+
+
+2019/11/04
+Define _FORTIFY_SOURCE only when optimizing
+
+
+2019/09/31
+devname in cdrom.cpp must be const with newer versions of macOS
+
+
+2019/09/31
+Replace symlinks by hardlinks of external libraries for macOS
+
+This seems to be needed by XCode 11 and above
+
+
+2019/09/31
+Support extended OS header of EmuTOS
+
+This will be used to contain EmuTOS-specific information, including
+version and information on supported features.
+
+
+2019/09/28
+Add precompiled jpeg driver to distribution
+
+
+2019/09/28
+Add precompiled nfcdrom driver to distribution
+
+
+2019/09/28
+Add precompiled metados driver to distribution
+
+
+2019/09/28
+Implement Dsetpath for MetaDOS driver.
+
+Should fix https://github.com/aranym/aranym/issues/43
+
+
+2019/09/28
+Avoid excessive calls to NFGetdriver("fVDI")
+
+
+2019/09/21
+convert_to_xattr: make sure filesize does not exceed the range of
+the 32bit st_size field
+
+
+2019/09/21
+Add additional check to stripex tool
+
+
+2019/07/18
+Fix a typo in the configure script, preventing --{enable,disable}-nfscsi to work
+
+
+2019/07/14
+Add new source files to macOS project
+
+
+2019/07/14
+Implement NF_CONFIG feature
+
+
+2019/06/26
+Make action for middle mouse button configurable
+
+
+2019/06/25
+Do not report that middle mouse button releases grab when eiffel option is active
+
+
+2019/06/24
+Some more cleanup of SCC driver
+
+
+2019/06/23
+Add a missing include
+
+
+2019/06/23
+Rework the way VERSION_STRING is generated, so snapshot versions
+can be distinguished
+
+
+2019/06/23
+Reorganize SCC driver
+
+
+2019/06/20
+Update a link to tos.hyp
+
+
+2019/06/19
+new "pipe" setting for output written to the parallel port,
+allowing to pass it eg. directly to lpr
+
+
+2019/06/11
+Add some files to Makefile.am that should be distributed
+
+
+2019/06/05
+Use absolute path for config file specified on command line
+
+
+2019/06/04
+Small compilation fixes for win32 w/o cygwin
+
+
+2019/06/04
+Fix a problem with the X-bit handling on 32bit hosts
+
+
+2019/06/03
+On cygwin, use posix paths for stat() calls, otherwise cygwin does not translate all attributes.
+Should fix #22.
+
+
+2019/05/19
+Use pow10 only if it exits
+
+
+2019/04/20
+Fix a typo in disassembler
+
+
+2019/04/17
+WIP: make compiler support functions real 64bit clean
+
+
+2019/04/17
+Remove useless LENDFUNC/MENDFUNC macros
+
+
+2019/04/17
+Remove old code which hasn't been used for decades
+
+
+2019/04/15
+Update glibc wrapper to include new symbols from glibc 2.28+2.29
+
+
+2019/04/15
+Remove some unneeded casts
+
+
+2019/04/15
+Reformat compemu_fpp.cpp, and add some comments
+
+
+2019/04/15
+Allow to blacklist FPU instructions by name for the JIT compiler
+
+
 2019/04/10
 Fix FNEG to handle negative/positive zero
 
@@ -22,7 +407,7 @@ Implement NF_EXIT feature
 2019/03/09
 Add armhf automated builds
 
-Contributed by sagudev <samo@erazer.Home>
+Contributed by sagudev <samo.golez@gmail.com>
 
 
 2019/01/03

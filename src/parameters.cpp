@@ -36,6 +36,8 @@
 #include "rtc.h"
 #include "vm_alloc.h"
 #include "main.h"
+#include "nf_objs.h"
+#include "nf_config.h"
 
 #define DEBUG 0
 #include "debug.h"
@@ -51,7 +53,11 @@
 #endif
 
 #ifndef USE_JIT_FPU
-# define USE_JIT_FPU 0
+# ifdef ARANYM_ARM_FPU_JIT
+#  define USE_JIT_FPU 1
+# else
+#  define USE_JIT_FPU 0
+# endif
 #endif
 
 #if defined(HW_SIGSEGV)
@@ -99,6 +105,7 @@
 enum {
 	OPT_PROBE_FIXED = 256,
 	OPT_FIXEDMEM_OFFSET,
+	OPT_NETBSD,
 	OPT_SET_OPTION
 };
 
@@ -125,12 +132,16 @@ static struct option const long_options[] =
   {"save", no_argument, 0, 's'},
 #ifdef SDL_GUI
   {"gui", no_argument, 0, 'G'},
+  {"setup", no_argument, 0, 'G'},
 #endif
   {"swap-ide", no_argument, 0, 'S'},
   {"emutos", no_argument, 0, 'e'},
   {"locale", required_argument, 0, 'k'},
 #ifdef ENABLE_LILO
   {"lilo", no_argument, 0, 'l'},
+#endif
+#ifdef ENABLE_NETBSD
+  {"netbsd", no_argument, 0, OPT_NETBSD},
 #endif
   {"display", required_argument, 0, 'P'},
 #if FIXED_ADDRESSING
@@ -142,7 +153,6 @@ static struct option const long_options[] =
 };
 
 #define TOS_FILENAME		"ROM"
-#define EMUTOS_FILENAME		"emutos-aranym.img"
 #define FREEMINT_FILENAME	"mintara.prg"
 
 #ifndef DEFAULT_SERIAL
@@ -153,6 +163,7 @@ char *program_name;		// set by main()
 
 bool boot_emutos = false;
 bool boot_lilo = false;
+bool boot_netbsd = false;
 bool halt_on_reboot = false;
 bool ide_swap = false;
 uint32 FastRAMSize;
@@ -196,7 +207,7 @@ static bx_atadevice_options_t *diskd = &bx_options.atadevice[0][1];
 #define DEFAULT_OPENGL	"libGL.so:libGL.so.1"
 #endif
 #ifndef DEFAULT_OSMESA
-#define DEFAULT_OSMESA	"libOSMesa.so:libOSMesa.8.so:libOSMesa.7.so:libOSMesa.6.so"
+#define DEFAULT_OSMESA	"libOSMesa.so:libOSMesa.so.8:libOSMesa.so.6"
 #endif
 
  
@@ -651,6 +662,7 @@ struct Config_Tag global_conf[]={
 	{ "EpsEnabled", Bool_Tag, &bx_options.cpu.eps_enabled, 0, 0},
 	{ "EpsMax", Int_Tag, &bx_options.cpu.eps_max, 0, 0},
 	{ "SnapshotDir", Path_Tag, bx_options.snapshot_dir, sizeof(bx_options.snapshot_dir), 0},
+	{ "SnapshotOlderFormat", Bool_Tag, &bx_options.snapshot_oldformat, 0, 0},
 	{ NULL , Error_Tag, NULL, 0, 0 }
 };
 
@@ -672,11 +684,14 @@ static void preset_global()
 	bx_options.cpu.eps_enabled = false;
 	bx_options.cpu.eps_max = 20;
 	strcpy(bx_options.snapshot_dir, "snapshots");
+	bx_options.snapshot_oldformat = true;
 }
 
 static void postload_global()
 {
 #ifndef FixedSizeFastRAM
+	if (bx_options.fastram > MAX_FASTRAM)
+		bx_options.fastram = 0;
 	FastRAMSize = bx_options.fastram * 1024 * 1024;
 #endif
 #if FIXED_ADDRESSING
@@ -708,7 +723,7 @@ struct Config_Tag startup_conf[]={
 static void preset_startup()
 {
   bx_options.startup.debugger = false;
-  bx_options.startup.grabMouseAllowed = true;
+  bx_options.startup.grabMouseAllowed = false;
 }
 
 static void postload_startup()
@@ -728,15 +743,22 @@ struct Config_Tag jit_conf[]={
 	{ "JITBlackList", String_Tag, &bx_options.jit.jitblacklist, sizeof(bx_options.jit.jitblacklist), 0},
 	{ "JITInline", Bool_Tag, &bx_options.jit.jitinline, 0, 0},
 	{ "JITDebug", Bool_Tag, &bx_options.jit.jitdebug, 0, 0},
+	{ "JITUpdatePC", Bool_Tag, &bx_options.jit.jit_update_pc, 0, 0},
 	{ NULL , Error_Tag, NULL, 0, 0 }
 };
 
 static void preset_jit()
 {
 	bx_options.jit.jit = true;
+#ifdef ARANYM_ARM_FPU_JIT
+	/* the AArch64 FPU JIT is opt-in */
+	bx_options.jit.jitfpu = false;
+#else
 	bx_options.jit.jitfpu = true;
+#endif
 	bx_options.jit.jitcachesize = 8192;
 	bx_options.jit.jitlazyflush = 1;
+	bx_options.jit.jit_update_pc = false;
 	strcpy(bx_options.jit.jitblacklist, "");
 }
 
@@ -970,6 +992,8 @@ static void presave_disk()
 
 struct Config_Tag arafs_conf[]={
 	{ "symlinks", String_Tag, &bx_options.aranymfs.symlinks, sizeof(bx_options.aranymfs.symlinks), 0},
+	{ "UID", Int_Tag, &bx_options.aranymfs.uid, 0, 0},
+	{ "GID", Int_Tag, &bx_options.aranymfs.gid, 0, 0},
 	HOSTFS_ENTRY("A", 0),
 	HOSTFS_ENTRY("B", 1),
 	HOSTFS_ENTRY("C", 2),
@@ -1008,6 +1032,8 @@ struct Config_Tag arafs_conf[]={
 static void preset_arafs()
 {
 	strcpy(bx_options.aranymfs.symlinks, "posix");
+	bx_options.aranymfs.uid = -1;
+	bx_options.aranymfs.gid = -1;
 	for(int i=0; i < HOSTFS_MAX_DRIVES; i++) {
 		bx_options.aranymfs.drive[i].rootPath[0] = '\0';
 		bx_options.aranymfs.drive[i].configPath[0] = '\0';
@@ -1062,6 +1088,7 @@ static void presave_arafs()
 // struct Config_Tag ethernet_conf[]={
 #define ETH_CONFIG(Eth)	struct Config_Tag Eth ## _conf[] = {	\
 	{ "Type", String_Tag, &Eth->type, sizeof(Eth->type), 0}, \
+	{ "IntLevel", Int_Tag, &Eth->intLevel, 0, 0}, \
 	{ "Tunnel", String_Tag, &Eth->tunnel, sizeof(Eth->tunnel), 0}, \
 	{ "HostIP", String_Tag, &Eth->ip_host, sizeof(Eth->ip_host), 0}, \
 	{ "AtariIP", String_Tag, &Eth->ip_atari, sizeof(Eth->ip_atari), 0}, \
@@ -1084,6 +1111,7 @@ ETH_CONFIG(eth3);
 static void preset_ethernet()
 {
 	// ETH[0] with some default values
+	ETH(0, intLevel) = 3;
 	safe_strncpy(ETH(0, type), XIF_TYPE, sizeof(ETH(0, type)));
 	safe_strncpy(ETH(0, tunnel), XIF_TUNNEL, sizeof(ETH(0, tunnel)));
 	safe_strncpy(ETH(0, ip_host), XIF_HOST_IP, sizeof(ETH(0, ip_host)));
@@ -1104,6 +1132,8 @@ static void preset_ethernet()
 
 static void postload_ethernet()
 {
+	if (ETH(0, intLevel) != 3 && ETH(0, intLevel) != 4 && ETH(0, intLevel) != 5)
+		ETH(0, intLevel) = 3;
 }
 
 static void presave_ethernet()
@@ -1134,6 +1164,29 @@ static void postload_lilo()
 }
 
 static void presave_lilo()
+{
+}
+
+/*************************************************************************/
+#define NETBSD(x) bx_options.netbsd.x
+
+struct Config_Tag netbsd_conf[]={
+	{ "Kernel", Path_Tag, &NETBSD(kernel), sizeof(NETBSD(kernel)), 0},
+	{ "Args", String_Tag, &NETBSD(args), sizeof(NETBSD(args)), 0},
+	{ NULL , Error_Tag, NULL, 0, 0 }
+};
+
+static void preset_netbsd()
+{
+  safe_strncpy(NETBSD(kernel), "netbsd.gz", sizeof(NETBSD(kernel)));
+  safe_strncpy(NETBSD(args), "-b", sizeof(NETBSD(args)));
+}
+
+static void postload_netbsd()
+{
+}
+
+static void presave_netbsd()
 {
 }
 
@@ -1269,7 +1322,9 @@ struct Config_Tag parallel_conf[]={
 	{ "Type", String_Tag, &PARALLEL_CONF(type), sizeof(PARALLEL_CONF(type)), 0},
 	{ "File", String_Tag, &PARALLEL_CONF(file), sizeof(PARALLEL_CONF(file)), 0},
 	{ "Parport", String_Tag, &PARALLEL_CONF(parport), sizeof(PARALLEL_CONF(parport)), 0},
+	{ "Program", String_Tag, &PARALLEL_CONF(program), sizeof(PARALLEL_CONF(program)), 0},
 	{ "Enabled", Bool_Tag, &PARALLEL_CONF(enabled), 0, 0},
+	{ "Timeout", Int_Tag, &PARALLEL_CONF(timeout), 0, 0},
 	{ NULL , Error_Tag, NULL, 0, 0 }
 };
 
@@ -1277,6 +1332,9 @@ static void preset_parallel() {
   safe_strncpy(PARALLEL_CONF(type), "file", sizeof(PARALLEL_CONF(type)));
   safe_strncpy(PARALLEL_CONF(file), "stderr", sizeof(PARALLEL_CONF(type)));
   safe_strncpy(PARALLEL_CONF(parport), "/dev/parport0", sizeof(PARALLEL_CONF(parport)));
+  safe_strncpy(PARALLEL_CONF(program), "lpr -T \"ARAnyM output\"", sizeof(PARALLEL_CONF(program)));
+  PARALLEL_CONF(enabled) = true;
+  PARALLEL_CONF(timeout) = 10;
 }
 
 static void postload_parallel() {
@@ -1295,6 +1353,7 @@ struct Config_Tag serial_conf[]={
 
 static void preset_serial() {
   safe_strncpy(SERIAL_CONF(serport), DEFAULT_SERIAL, sizeof(SERIAL_CONF(serport)));
+  SERIAL_CONF(enabled) = false;
 }
 
 static void postload_serial() {
@@ -1395,7 +1454,7 @@ static void preset_hotkeys()
 	strcpy(hotkeys[1], "LS+Pause");
 	strcpy(hotkeys[2], "LC+Pause");
 	strcpy(hotkeys[3], "LS+LC+Pause");
-	strcpy(hotkeys[4], "LS+LC+LA+Escape");
+	strcpy(hotkeys[4], "LC+LA+g");
 	strcpy(hotkeys[5], "LA+Pause");
 	strcpy(hotkeys[6], "PrintScreen");
 	strcpy(hotkeys[7], "ScrollLock");
@@ -1420,14 +1479,18 @@ static void presave_hotkeys() {
 /*************************************************************************/
 struct Config_Tag ikbd_conf[]={
 	{ "WheelEiffel", Bool_Tag, &bx_options.ikbd.wheel_eiffel, 0, 0},
+	{ "EiffelSingle", Bool_Tag, &bx_options.ikbd.eiffel_single_bytes, 0, 0},
 	{ "AltGr", Bool_Tag, &bx_options.ikbd.altgr, 0, 0},
+	{ "MiddleButton", Int_Tag, &bx_options.ikbd.mbutton, 0, 0},
 	{ NULL , Error_Tag, NULL, 0, 0 }
 };
 
 static void preset_ikbd()
 {
 	bx_options.ikbd.wheel_eiffel = false;
+	bx_options.ikbd.eiffel_single_bytes = false;
 	bx_options.ikbd.altgr = true;
+	bx_options.ikbd.mbutton = MB_ungrab;
 }
 
 static void postload_ikbd()
@@ -1498,10 +1561,61 @@ static void presave_joysticks() {
 
 /*************************************************************************/
 
+static void userconf_func(int type, const char *name, void *value)
+{
+	uint32_t temp;
+	uint32_t nameval;
+	NF_Config *config;
+	
+	switch (type)
+	{
+	case 0:
+		strcpy((char *)value, "int");
+		break;
+	case 1:
+		break;
+	case 2:
+		sscanf((const char *)value, "%u", &temp);
+		nameval = ((uint32_t)(unsigned char)name[0] << 24) |
+		          ((uint32_t)(unsigned char)name[1] << 16) |
+		          ((uint32_t)(unsigned char)name[2] << 8) |
+		          ((uint32_t)(unsigned char)name[3] << 0);
+		config = NF_Config::GetNFConfig();
+		if (config)
+			config->SetValue(nameval, temp);
+		break;
+	case 3:
+		config = NF_Config::GetNFConfig();
+		if (config)
+		{
+			FILE *outfile = (FILE *)value;
+			nameval = 0;
+			while (config->ListValue(nameval, temp))
+			{
+				fprintf(outfile, "%c%c%c%c = %u\n",
+					(int)((nameval >> 24) & 0xff),
+					(int)((nameval >> 16) & 0xff),
+					(int)((nameval >> 8) & 0xff),
+					(int)((nameval >> 0) & 0xff),
+					temp);
+			}
+		}
+		break;
+	}
+}
+
+struct Config_Tag user_conf[]={
+	{ "*", Function_Tag, (void *)userconf_func, 0, 0},
+	{ NULL , Error_Tag, NULL, 0, 0 }
+};
+
+/*************************************************************************/
+
 struct Config_Tag cmdline_conf[]={
 	{ "IdeSwap", Bool_Tag, &ide_swap, 0, 0 },
 	{ "BootEmutos", Bool_Tag, &boot_emutos, 0, 0 },
 	{ "BootLilo", Bool_Tag, &boot_lilo, 0, 0 },
+	{ "BootNetBSD", Bool_Tag, &boot_netbsd, 0, 0 },
 	{ "HaltOnReboot", Bool_Tag, &halt_on_reboot, 0, 0 },
 	{ "ConfigFile", Path_Tag, config_file, sizeof(config_file), 0 },
 #ifdef SDL_GUI
@@ -1538,6 +1652,7 @@ static struct Config_Section const all_sections[] = {
 	{ "[ETH2]",       eth2_conf,     true,  0, 0, 0 },
 	{ "[ETH3]",       eth3_conf,     true,  0, 0, 0 },
 	{ "[LILO]",       lilo_conf,     false, preset_lilo, postload_lilo, presave_lilo },
+	{ "[NETBSD]",     netbsd_conf,   false, preset_netbsd, postload_netbsd, presave_netbsd },
 	{ "[MIDI]",       midi_conf,     false, preset_midi, postload_midi, presave_midi },
 	{ "[CDROMS]",     nfcdroms_conf, false, preset_nfcdroms, postload_nfcdroms, presave_nfcdroms },
 	{ "[AUTOZOOM]",   autozoom_conf, false, preset_autozoom, postload_autozoom, presave_autozoom },
@@ -1548,6 +1663,7 @@ static struct Config_Section const all_sections[] = {
 	{ "[NFVDI]",      nfvdi_conf,    false, preset_nfvdi, postload_nfvdi, presave_nfvdi },
 	{ "[AUDIO]",      audio_conf,    false, preset_audio, postload_audio, presave_audio },
 	{ "[JOYSTICKS]",  joysticks_conf,false, preset_joysticks, postload_joysticks, presave_joysticks },
+	{ "[USERCONF]",   user_conf,     false, 0, 0, 0 },
 	{ "cmdline",      cmdline_conf,  false, 0, 0, 0 },
 	{ 0, 0, false, 0, 0, 0 }
 };
@@ -1577,13 +1693,18 @@ Options:\n\
       --option section:key:value  set configuration value\n\
 ");
 #ifdef SDL_GUI
-  printf("  -G, --gui                       open GUI at startup\n");
+  printf("  -G, --setup                     open GUI/setup at startup\n");
 #endif
 #if HOSTFS_SUPPORT
   printf("  -d, --disk CHAR:PATH[:]         HostFS mapping, e.g. d:/atari/d_drive\n");
 #endif
 #ifdef ENABLE_LILO
   printf("  -l, --lilo                      boot a linux kernel\n");
+#endif
+#ifdef ENABLE_NETBSD
+  printf("      --netbsd                    boot a NetBSD kernel\n");
+#endif
+#if defined(ENABLE_LILO) || defined(ENABLE_NETBSD)
   printf("  -H, --halt                      linux kernel halts on reboot\n");
 #endif
 #ifndef FixedSizeFastRAM
@@ -1699,6 +1820,8 @@ static int process_cmdline(int argc, char **argv)
 							 "e"  /* boot emutos */
 #ifdef ENABLE_LILO
 							 "l"  /* boot lilo */
+#endif
+#if defined(ENABLE_LILO) || defined(ENABLE_NETBD)
 							 "H"  /* halt on reboot */
 #endif
 #ifdef DEBUGGER
@@ -1757,7 +1880,15 @@ static int process_cmdline(int argc, char **argv)
 			case 'l':
 				boot_lilo = true;
 				break;
+#endif
 
+#ifdef ENABLE_NETBSD
+			case OPT_NETBSD:
+				boot_netbsd = true;
+				break;
+#endif
+
+#if defined(ENABLE_LILO) || defined(ENABLE_NETBSD)
 			case 'H':
 				halt_on_reboot = true;
 				break;
@@ -1818,7 +1949,7 @@ static int process_cmdline(int argc, char **argv)
 
 #ifndef FixedSizeFastRAM
 			case 'F':
-				bx_options.fastram = atoi(optarg);
+				bx_options.fastram = strtoul(optarg, NULL, 0);
 				break;
 #endif
 
@@ -1843,7 +1974,7 @@ static int process_cmdline(int argc, char **argv)
 						{ "dk", COUNTRY_DK }, { "da_DK", COUNTRY_DK },
 						{ "sa", COUNTRY_SA }, { "ar_SA", COUNTRY_SA },
 						{ "nl", COUNTRY_NL }, { "nl_NL", COUNTRY_NL },
-						{ "cz", COUNTRY_CZ }, { "cS_CZ", COUNTRY_CZ },
+						{ "cz", COUNTRY_CZ }, { "cs_CZ", COUNTRY_CZ },
 						{ "hu", COUNTRY_HU }, { "hu_HU", COUNTRY_HU }, 
 						{ "pl", COUNTRY_PL }, { "pl_PL", COUNTRY_PL }, 
 						{ "lt", COUNTRY_PL }, { "lt_LT", COUNTRY_LT }, 
@@ -1882,7 +2013,7 @@ static int process_cmdline(int argc, char **argv)
 					for(unsigned i=0; i<sizeof(countries)/sizeof(countries[0]); i++) {
 						if (strcasecmp(optarg, countries[i].name) == 0) {
 							i = countries[i].id;
-							bx_options.tos.cookie_akp = i << 8 | i;
+							bx_options.tos.cookie_akp = (i << 8) | i;
 							break;
 						}
 					}
@@ -2004,9 +2135,6 @@ static bool decode_ini_file(const char *rcfile)
 	if (stat(rcfile, &buf) == -1) {
 		infoprint("Config file '%s' not found. It's been created with default values. Edit it to suit your needs.", rcfile);
 		saveConfigFile = true;
-#ifdef SDL_GUI
-		startupGUI = true;
-#endif
 		return false;
 	}
 
@@ -2109,7 +2237,7 @@ bool setConfigValue(const char *section_name, const char *key, const char *value
 		{
 			if (strcmp(conf->code, key) == 0)
 			{
-				bool ret = cfgopts.set_config_value(conf, value);
+				bool ret = cfgopts.set_config_value(conf, key, value);
 				if (ret && section->postload)
 					section->postload();
 				return ret;
@@ -2140,16 +2268,18 @@ void listConfigValues(bool type)
 		char *section_name = strdup(name);
 		section_name[len] = '\0';
 		
-		for (struct Config_Tag *conf = section->tags; conf->code; conf++)
+		for (const struct Config_Tag *conf = section->tags; conf->code; conf++)
 		{
 			if (ide_swap)
 			{
 				if (conf == diskc_configs) conf = diskd_configs;
 				else if (conf == diskd_configs) conf = diskc_configs;
 			}
-			char *value = cfgopts.get_config_value(conf, type);
-			printf("%s:%s:%s\n", section_name, conf->code, value ? value : "");
-			
+			if (type || strcmp(conf->code, "*") != 0)
+			{
+				const char *value = cfgopts.get_config_value(conf, type);
+				printf("%s:%s:%s\n", section_name, conf->code, value ? value : "");
+			}
 		}
 		free(section_name);
 	}
@@ -2181,5 +2311,13 @@ const char *getConfigFile() {
 
 void setConfigFile(const char *filename)
 {
+#ifdef HAVE_REALPATH
+	char *tmp = realpath(filename, NULL);
+	if (tmp != NULL)
+		filename = tmp;
 	safe_strncpy(config_file, filename, sizeof(config_file));
+	free(tmp);
+#else
+	safe_strncpy(config_file, filename, sizeof(config_file));
+#endif
 }

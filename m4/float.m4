@@ -16,14 +16,26 @@ dnl
 
 AC_DEFUN([gcc_AC_EXAMINE_OBJECT],
 [AC_LANG_SAVE
-AC_LANG_C
+AC_LANG([C])
 dnl Next bit cribbed from AC_TRY_COMPILE.
 cat > conftest.$ac_ext <<EOF
 [#line __oline__ "configure"
 #include "confdefs.h"
 $1
 ]EOF
+ac_save_CFLAGS="$CFLAGS"
+CFLAGS="$CFLAGS -fno-lto"
+gcc_ac_compile_ok=0
 if AC_TRY_EVAL(ac_compile); then
+  gcc_ac_compile_ok=1
+else
+  CFLAGS=$ac_save_CFLAGS
+  if AC_TRY_EVAL(ac_compile); then
+    gcc_ac_compile_ok=1
+  fi
+fi
+CFLAGS="$ac_save_CFLAGS"
+if test "$gcc_ac_compile_ok" = 1; then
   od -c conftest.o |
     sed ['s/^[0-7]*[ 	]*/ /
 	  s/\*/./g

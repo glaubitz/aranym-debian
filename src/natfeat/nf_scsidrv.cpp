@@ -56,6 +56,13 @@
 // The transfer length may depend on the device, 65536 should always be safe
 #define BUS_TRANSFER_LEN 65536
 
+/*
+ *  SCSI Architecture Model (SAM) Status codes. Taken from SAM-3 draft
+ *  T10/1561-D Revision 4 Draft dated 7th November 2002.
+ */
+#define SAM_STAT_GOOD            0x00
+#define SAM_STAT_CHECK_CONDITION 0x02
+
 
 enum SCSIDRV_OPERATIONS {
 	SCSI_INTERFACE_VERSION = 0,
@@ -126,8 +133,8 @@ bool SCSIDriver::check_mchg_udev()
 
 int32 SCSIDriver::check_device_file(Uint32 id)
 {
-	char device_file[16];
-	sprintf(device_file, "/dev/sg%d", id);
+	char device_file[32];
+	snprintf(device_file, sizeof(device_file), "/dev/sg%u", id);
 
 	if(!access(device_file, R_OK | W_OK))
 	{
@@ -154,8 +161,8 @@ int32 SCSIDriver::inquire_bus(Uint32 id)
 {
 	D(bug("scsidrv_inquire_bus: id=%d", id));
 
-	char device_file[16];
-	sprintf(device_file, "/dev/sg%d", id);
+	char device_file[32];
+	snprintf(device_file, sizeof(device_file), "/dev/sg%u", id);
 
 	while(!access(device_file, F_OK))
 	{
@@ -164,7 +171,7 @@ int32 SCSIDriver::inquire_bus(Uint32 id)
 			return id;
 		}
 
-		sprintf(device_file, "/dev/sg%d", ++id);
+		snprintf(device_file, sizeof(device_file), "/dev/sg%u", ++id);
 	}
 
 	return -1;
@@ -196,8 +203,8 @@ int32 SCSIDriver::Open(Uint32 handle, Uint32 id)
 	}
 #endif
 
-	char device_file[16];
-	sprintf(device_file, "/dev/sg%d", id);
+	char device_file[32];
+	snprintf(device_file, sizeof(device_file), "/dev/sg%u", id);
 	
 	int fd = ::open(device_file, O_RDWR | O_NONBLOCK);
 	if (fd < 0)
@@ -266,7 +273,7 @@ int32 SCSIDriver::inout(Uint32 handle, Uint32 dir, unsigned char *cmd, Uint32 cm
 					  sense_buffer[2], sense_buffer[12]));
 		}
 			
-		return 2;
+		return SAM_STAT_CHECK_CONDITION;
 	}
 
 	int status;
@@ -289,7 +296,7 @@ int32 SCSIDriver::inout(Uint32 handle, Uint32 dir, unsigned char *cmd, Uint32 cm
 			sense_buffer[12] = 0x28;
 		}
 	
-		status = 2;
+		status = SAM_STAT_CHECK_CONDITION;
 	}
 	else
 	{
@@ -315,6 +322,10 @@ int32 SCSIDriver::inout(Uint32 handle, Uint32 dir, unsigned char *cmd, Uint32 cm
 		io_hdr.timeout = timeout;
 	
 		status = ioctl(handle_meta_data[handle].fd, SG_IO, &io_hdr) < 0 ? -1 : io_hdr.status;
+		if (!status && sense_buffer && (sense_buffer[2] & 0x0f))
+		{
+			status = sense_buffer[2] & 0x0f;
+		}
 	}
 
 	if (status > 0 && sense_buffer)

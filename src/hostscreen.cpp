@@ -38,6 +38,7 @@
 #include "parameters.h"	/* bx_options */
 #include "main.h"	/* QuitEmulator */
 #include "input.h"
+#include "host_filesys.h"
 
 #ifdef NFVDI_SUPPORT
 # include "nf_objs.h"
@@ -160,6 +161,9 @@ void HostScreen::SetWMIcon(void)
 
 HostScreen::HostScreen(void)
   : DirtyRects(),
+#ifdef NFVDI_SUPPORT
+	fvdi(0),
+#endif
   	logo(NULL),
   	clear_screen(true),
 	force_refresh(true),
@@ -243,16 +247,6 @@ void  HostScreen::SetCaption(const char *caption)
 #endif
 }
 
-int HostScreen::getWidth(void)
-{
-	return screen->w;
-}
-
-int HostScreen::getHeight(void)
-{
-	return screen->h;
-}
-
 int HostScreen::getBpp(void)
 {
 	return screen->format->BitsPerPixel;
@@ -316,9 +310,13 @@ void HostScreen::writeSnapshot(SDL_Surface *surf)
 
 	if (snapCounter == 0)
 		snapCounter = get_screenshot_counter();
-	sprintf(filename, "snap%03d.bmp", snapCounter++ );
+	snprintf(filename, sizeof(filename), "snap%03d.bmp", snapCounter++ );
 	safe_strncpy(path, bx_options.snapshot_dir, sizeof(path));
 	addFilename(path, filename, sizeof(path));
+#ifdef SDL_HINT_BMP_SAVE_LEGACY_FORMAT
+	SDL_SetHint(SDL_HINT_BMP_SAVE_LEGACY_FORMAT,
+				bx_options.snapshot_oldformat ? "true" : "false");
+#endif
 	if (SDL_SaveBMP(surf, path) < 0)
 	{
 #ifdef __CYGWIN__
@@ -549,6 +547,26 @@ void HostScreen::setVideoMode(int width, int height, int bpp)
 	resizeDirty(screen->w, screen->h);
 
 	forceRefreshScreen();
+
+	/*
+	 * on some systems (like windows), initially syncing the
+	 * the mouse position still seems to be needed
+	 */
+	if (bx_options.startup.grabMouseAllowed) {
+		RememberAtariMouseCursorPosition();
+
+		int xpos, ypos;
+		SDL_GetMouseState(&xpos, &ypos);
+		if (atari_mouse_xpos >= 0 && atari_mouse_ypos >= 0) {
+			int delta_x = xpos - atari_mouse_xpos;
+			int delta_y = ypos - atari_mouse_ypos;
+			if (delta_x || delta_y)
+			{
+				D(bug("setAtariMousePosition: %d,%d atari %d,%d delta %d,%d", xpos, ypos, atari_mouse_xpos, atari_mouse_ypos, delta_x, delta_y));
+				getARADATA()->setAtariMousePosition(xpos, ypos);
+			}
+		}
+	}
 }
 
 void HostScreen::resizeWindow(int new_width, int new_height)
@@ -732,6 +750,9 @@ void HostScreen::checkSwitchToVidel(void)
 	/* No logo ? */
 	if (!logo || !logo->getSurface()) {
 		numScreen = SCREEN_VIDEL;
+#ifdef NFVDI_SUPPORT
+		fvdi = 0;
+#endif
 		return;
 	}
 
@@ -750,6 +771,9 @@ void HostScreen::checkSwitchToVidel(void)
 		}
 #endif
 		numScreen = SCREEN_VIDEL;
+#ifdef NFVDI_SUPPORT
+		fvdi = 0;
+#endif
 	}
 }
 
@@ -757,7 +781,8 @@ void HostScreen::forceRefreshNfvdi(void)
 {
 #ifdef NFVDI_SUPPORT
 	/* Force nfvdi surface refresh */
-	NF_Base* fvdi = NFGetDriver("fVDI");
+	if (!fvdi)
+		fvdi = NFGetDriver("fVDI");
 	if (!fvdi) {
 		return;
 	}
@@ -775,7 +800,8 @@ void HostScreen::forceRefreshNfvdi(void)
 void HostScreen::refreshNfvdi(void)
 {
 #ifdef NFVDI_SUPPORT
-	NF_Base* fvdi = NFGetDriver("fVDI");
+	if (!fvdi)
+		fvdi = NFGetDriver("fVDI");
 	if (!fvdi) {
 		return;
 	}
@@ -851,39 +877,83 @@ SDL_bool HostScreen::grabMouse(SDL_bool grab)
 		hideMouse(SDL_FALSE);
 	}
 
-	// show hint in the window caption
+#if SDL_VERSION_ATLEAST(2, 0, 0)
+	// While the mouse is grabbed, use SDL relative mouse mode. A plain
+	// window grab only confines the host cursor, so once it hits a window
+	// edge no more deltas are delivered and the guest pointer stalls
+	// before reaching the edge of the guest screen (the "mouse in jail"
+	// effect). Relative mode delivers mouse motion independent of the
+	// host cursor position.
+	if (grab) {
+		if (!SDL_GetRelativeMouseMode()) {
+#ifdef SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE
+			// preserve the user's system pointer speed/acceleration
+			SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "1");
+#endif
+			// The system scale hint has no effect on X11, where relative
+			// mode reports raw (unaccelerated) XInput2 motion, so the guest
+			// pointer would move at a different speed than the desktop
+			// pointer (very noticeable on touchpads). Use warp-based
+			// relative mode there: the hidden host cursor is kept centered
+			// and deltas are taken from the accelerated cursor motion.
+			if (SDL_IsVideoDriver("x11"))
+				SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_MODE_WARP, "1");
+			if (SDL_SetRelativeMouseMode(SDL_TRUE) != 0) {
+				D(bug("SDL relative mouse mode not available: %s", SDL_GetError()));
+			}
+		}
+	}
+	else if (SDL_GetRelativeMouseMode()) {
+		SDL_SetRelativeMouseMode(SDL_FALSE);
+	}
+#endif
+
+	UpdateGrabCaption();
+
+	return current;
+}
+
+// Show in the window caption whether the mouse is grabbed and how to release
+// it. SDL grabs the mouse only while the window has the input focus, so this
+// is called on focus changes too.
+void HostScreen::UpdateGrabCaption()
+{
 	if (SDL_GetWindowGrab(window))
 	{
 		char ungrab_key[HOTKEYS_STRING_SIZE];
 		std::string buf;
+		/*
+		 * don't report middle button if not configured to ungrab.
+		 */
+		std::string middle = bx_options.ikbd.mbutton != MB_ungrab ? "" : "or middle mouse button ";
 		keysymToString(ungrab_key, &bx_options.hotkeys.ungrab);
 #ifdef SDL_GUI
 		char setup_key[HOTKEYS_STRING_SIZE];
 		keysymToString(setup_key, &bx_options.hotkeys.setup);
-		buf = "ARAnyM: press [" + std::string(setup_key) + std::string("] for SETUP, [") + std::string(ungrab_key) + std::string("] or middle mouse button to release input grab");
+		buf = "ARAnyM: press [" + std::string(setup_key) + std::string("] for SETUP, [") + std::string(ungrab_key) + std::string("] ") + middle + std::string("to release input grab");
 #else
-		buf = std::string("ARAnyM: press [") + std::string(ungrab_key) + std::string("] or middle mouse button to release input grab");
+		buf = std::string("ARAnyM: press [") + std::string(ungrab_key) + std::string("] ") + middle + std::string("to release input grab");
 #endif
 		SetCaption(buf.c_str());
 	}
 	else {
 		SetCaption("ARAnyM: no input grab");
 	}
-
-	return current;
 }
 
 
 void HostScreen::grabTheMouse()
 {
-#if DEBUG
-	int x,y;
+	// Read the host cursor position before grabbing: in relative mode
+	// SDL may warp the hidden cursor to the window center.
+	int x, y;
 	SDL_GetMouseState(&x, &y);
 	D(bug("grabTheMouse: mouse grab at window position [%d,%d]", x, y));
-#endif
 	hideMouse(SDL_TRUE);
 	grabMouse(SDL_TRUE);
-	RestoreAtariMouseCursorPosition();
+	// move the Atari pointer to where the host cursor entered or clicked
+	RememberAtariMouseCursorPosition();
+	RestoreAtariMouseCursorPosition(x, y);
 }
 
 
@@ -919,18 +989,23 @@ void HostScreen::RememberAtariMouseCursorPosition()
 }
 
 // reposition the Atari mouse cursor to match the host mouse cursor position
-void HostScreen::RestoreAtariMouseCursorPosition()
+void HostScreen::RestoreAtariMouseCursorPosition(int xpos, int ypos)
 {
-	int xpos, ypos;
-	SDL_GetMouseState(&xpos, &ypos);
 	if (atari_mouse_xpos >= 0 && atari_mouse_ypos >= 0) {
 		D(bug("Restoring mouse cursor pointer to [%d, %d]", xpos, ypos));
-//		getARADATA()->setAtariMousePosition(xpos, ypos);
 		int delta_x = xpos - atari_mouse_xpos;
 		int delta_y = ypos - atari_mouse_ypos;
 		if (delta_x || delta_y) {
-			D(bug("RestoreAtariMouse: %d,%d atari %d,%d delta %d,%d\n", xpos, ypos, atari_mouse_xpos, atari_mouse_ypos, delta_x, delta_y));
-			getIKBD()->SendMouseMotion(delta_x, delta_y, 0, true);
+			D(bug("RestoreAtariMouse: %d,%d atari %d,%d delta %d,%d", xpos, ypos, atari_mouse_xpos, atari_mouse_ypos, delta_x, delta_y));
+			// Set the Line-A position directly if possible: mouse packets
+			// take effect only once the Atari has processed them, and until
+			// then the window edge checks in process_mouse_event() would
+			// see the old position and release the grab again.
+			ARADATA *ara = getARADATA();
+			if (ara->canSetAtariMousePosition())
+				ara->setAtariMousePosition(xpos, ypos);
+			else
+				getIKBD()->SendMouseMotion(delta_x, delta_y, 0, true);
 		}
 	}
 }
@@ -1266,6 +1341,24 @@ void HostScreen::destroySurface(HostSurface *hsurf)
 	delete hsurf;
 }
 
+void HostScreen::chunkyToBitplane(uint8 *sdlPixelData, uint16 bpp,
+	uint16 bitplaneWords[8])
+{
+	DUNUSED(bpp);
+	for (int l=0; l<16; l++) {
+		uint8 data = sdlPixelData[l]; // note: this is about 2000 dryhstones speedup (the local variable)
+
+		bitplaneWords[0] <<= 1; bitplaneWords[0] |= (data >> 0) & 1;
+		bitplaneWords[1] <<= 1; bitplaneWords[1] |= (data >> 1) & 1;
+		bitplaneWords[2] <<= 1; bitplaneWords[2] |= (data >> 2) & 1;
+		bitplaneWords[3] <<= 1; bitplaneWords[3] |= (data >> 3) & 1;
+		bitplaneWords[4] <<= 1; bitplaneWords[4] |= (data >> 4) & 1;
+		bitplaneWords[5] <<= 1; bitplaneWords[5] |= (data >> 5) & 1;
+		bitplaneWords[6] <<= 1; bitplaneWords[6] |= (data >> 6) & 1;
+		bitplaneWords[7] <<= 1; bitplaneWords[7] |= (data >> 7) & 1;
+	}
+}
+
 /**
  * Performs conversion from the TOS's bitplane word order (big endian) data
  * into the native chunky color index.
@@ -1413,7 +1506,3 @@ void HostScreen::bitplaneToChunky( uint16 *atariBitplaneData, uint16 bpp,
 	colorValues[14] = d;
 #endif
 }
-
-/*
-vim:ts=4:sw=4:
-*/

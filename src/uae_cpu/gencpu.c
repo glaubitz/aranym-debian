@@ -980,6 +980,14 @@ static int source_is_imm1_8 (struct instr *i)
     return i->stype == 3;
 }
 
+/* the AArch64 JIT's flush_icache() takes an argument (unused) */
+static const char flush_icache_call[] =
+	"#if defined(CPU_aarch64)\n"
+	"\t\tflush_icache(0);\n"
+	"#else\n"
+	"\t\tflush_icache();\n"
+	"#endif\n";
+
 static void gen_opcode (unsigned long int opcode)
 {
     struct instr *curi = table68k + opcode;
@@ -1409,30 +1417,9 @@ static void gen_opcode (unsigned long int opcode)
 	    fill_prefetch_0 ();
 	    printf ("\tMakeFromSR();\n");
 	} else {
-	    int old_brace_level = n_braces;
-	    if (next_cpu_level < 0)
+		if (next_cpu_level < 0)
 		next_cpu_level = 0;
-	    printf ("\tuae_u16 newsr; uae_u32 newpc; for (;;) {\n");
-	    genamode (Aipi, "7", sz_word, "sr", GENA_GETV_FETCH, GENA_MOVEM_DO_INC, XLATE_LOG);
-	    genamode (Aipi, "7", sz_long, "pc", GENA_GETV_FETCH, GENA_MOVEM_DO_INC, XLATE_LOG);
-	    genamode (Aipi, "7", sz_word, "format", GENA_GETV_FETCH, GENA_MOVEM_DO_INC, XLATE_LOG);
-	    printf ("\tnewsr = sr; newpc = pc;\n");
-	    printf ("\tif ((format & 0xF000) == 0x0000) { break; }\n");
-	    printf ("\telse if ((format & 0xF000) == 0x1000) { ; }\n");
-	    printf ("\telse if ((format & 0xF000) == 0x2000) { m68k_areg(regs, 7) += 4; break; }\n");
-//	    printf ("\telse if ((format & 0xF000) == 0x3000) { m68k_areg(regs, 7) += 4; break; }\n");
-	    printf ("\telse if ((format & 0xF000) == 0x7000) { m68k_areg(regs, 7) += 52; break; }\n");
-	    printf ("\telse if ((format & 0xF000) == 0x8000) { m68k_areg(regs, 7) += 50; break; }\n");
-	    printf ("\telse if ((format & 0xF000) == 0x9000) { m68k_areg(regs, 7) += 12; break; }\n");
-	    printf ("\telse if ((format & 0xF000) == 0xa000) { m68k_areg(regs, 7) += 24; break; }\n");
-	    printf ("\telse if ((format & 0xF000) == 0xb000) { m68k_areg(regs, 7) += 84; break; }\n");
-	    printf ("\telse { Exception(14,0); goto %s; }\n", endlabelstr);
-	    printf ("\tregs.sr = newsr; MakeFromSR();\n}\n");
-	    pop_braces (old_brace_level);
-	    printf ("\tregs.sr = newsr; MakeFromSR();\n");
-	    printf ("\tm68k_setpc_rte(newpc);\n");
-	    fill_prefetch_0 ();
-	    need_endlabel = 1;
+		printf ("\tex_rte();\n");
 	}
 	/* PC is set and prefetch filled. */
 	m68k_pc_offset = 0;
@@ -2360,43 +2347,37 @@ static void gen_opcode (unsigned long int opcode)
      case i_CINVL:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
- 	printf ("\tif (opcode&0x80)\n"
-		"\t\tflush_icache(31);\n");
+ 	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CINVP:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (opcode&0x80)\n"
-		"\t\tflush_icache(32);\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CINVA:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (opcode&0x80)\n"
-		"\t\tflush_icache(33);\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CPUSHL:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (opcode&0x80)\n"
-		"\t\tflush_icache(41);\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CPUSHP:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (opcode&0x80)\n"
-		"\t\tflush_icache(42);\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_CPUSHA:
 	printf ("\tflush_internals();\n");
         printf("#ifdef USE_JIT\n");
-	printf ("\tif (opcode&0x80)\n"
-		"\t\tflush_icache(43);\n");
+	printf ("\tif (real_opcode&0x80)\n%s", flush_icache_call);
 	printf("#endif\n");
 	break;
      case i_MOVE16:
@@ -2443,7 +2424,11 @@ static void gen_opcode (unsigned long int opcode)
      case i_EMULOP:
 	printf ("\n");
 	swap_opcode ();
+	printf ("#if defined(CPU_aarch64)\n");
+	printf ("\tif (!m68k_emulop_checked(opcode)) return;\n");
+	printf ("#else\n");
 	printf ("\tm68k_emulop(opcode);\n");
+	printf ("#endif\n");
 	break;
 
      case i_NATFEAT_ID:
@@ -2889,11 +2874,6 @@ int main(void)
     	abort();
 
     generate_includes (stdout);
-    fprintf(stdout, "#ifdef HAVE_CFLAG_NO_REDZONE\n");
-    fprintf(stdout, "#ifndef NOFLAGS\n");
-    fprintf(stdout, "#pragma GCC option \"-mno-red-zone\"\n");
-    fprintf(stdout, "#endif\n");
-    fprintf(stdout, "#endif\n");
     generate_includes (stblfile);
     generate_includes (functblfile);
     generate_func ();

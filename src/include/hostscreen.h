@@ -28,6 +28,11 @@
 
 #include "dirty_rects.h"
 
+#ifdef NFVDI_SUPPORT
+# include "nf_objs.h"
+# include "nfvdi.h"
+#endif
+
 class HostSurface;
 class Logo;
 
@@ -48,6 +53,10 @@ class HostScreen: public DirtyRects
 	void refreshNfvdi(void);
 	void forceRefreshNfvdi(void);
 	void refreshGui(void);
+
+#ifdef NFVDI_SUPPORT
+	NF_Base* fvdi;
+#endif
 
 	void refreshSurface(HostSurface *hsurf);
 
@@ -122,8 +131,8 @@ class HostScreen: public DirtyRects
 	void EnableOpenGLVdi(void);
 	void DisableOpenGLVdi(void);
 
-	int getWidth(void);
-	int getHeight(void);
+	int getWidth(void) { return screen->w; }
+	int getHeight(void) { return screen->h; }
 	virtual int getBpp(void);
 
 	/**
@@ -131,6 +140,7 @@ class HostScreen: public DirtyRects
 	 **/
 	static void bitplaneToChunky( uint16 *atariBitplaneData, uint16 bpp,
 		uint8 colorValues[16], int horiz_shift = 0);
+	static void chunkyToBitplane(uint8 *sdlPixelData, uint16 bpp, uint16 bitplaneWords[8]);
 
 	void doScreenshot(void);
 
@@ -173,10 +183,11 @@ class HostScreen: public DirtyRects
 	SDL_bool GrabbedMouse() { return grabbedMouse; }
 	SDL_bool hideMouse(SDL_bool hide);
 	SDL_bool grabMouse(SDL_bool grab);
+	void UpdateGrabCaption();
 	void grabTheMouse();
 	void releaseTheMouse();
 	void RememberAtariMouseCursorPosition();
-	void RestoreAtariMouseCursorPosition();
+	void RestoreAtariMouseCursorPosition(int xpos, int ypos);
 	bool HasInputFocus();
 	bool HasMouseFocus();
 

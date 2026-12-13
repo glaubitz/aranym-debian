@@ -9,12 +9,6 @@
 #include <vector>
 #include <errno.h>
 #include <signal.h>
-#if !defined(_WIN32) || defined(__CYGWIN___)
-#include <sys/wait.h>
-#ifndef WNOHANG
-#define WNOHANG 0
-#endif
-#endif
 
 #include <unistd.h>
 #include "maptab.h"
@@ -58,14 +52,14 @@ int32 HostExec::dispatch(uint32 fncode)
 			return TOS_EPERM;
 		for (uint32 i = 0; i < length; ++i)
 		{
-			uint8 ch = ReadNFInt8(pPathStr++);
+			unsigned char ch = ReadNFInt8(pPathStr++);
 			if (ch == 0 || ch == 0x0a)
 			{
 				exec(str);
 				str.clear();
 			} else
 			{
-				str += getc(ch);
+				str += getch(ch);
 			}
 		}
 
@@ -88,7 +82,7 @@ void HostExec::reset()
 }
 
 
-std::string HostExec::getc(uint8 c) const
+std::string HostExec::getch(unsigned char c) const
 {
 	std::string ret;
 
@@ -214,39 +208,6 @@ std::string HostExec::trim(const std::string& str) const
 	return ret;
 }
 
-static void child_signal(int sig)
-{
-	int status;
-	pid_t pid;
-
-	if (sig == SIGCHLD)
-	{
-		for (;;)
-		{
-			pid = waitpid((pid_t)-1, &status, WNOHANG);
-			if (pid <= 0)
-				return;
-			if (WIFEXITED(status))
-			{
-				D(bug("child %d exited with status %d", pid, WEXITSTATUS(status)));
-#ifdef WIFSTOPPED
-			} else if (WIFSTOPPED(status))
-			{
-				D(bug("child %d was stopped by signal %d", pid, WSTOPSIG(status)));
-#endif
-#ifdef WIFCONTINUED
-			} else if (WIFCONTINUED(status))
-			{
-				D(bug("child %d was continued by signal %d", pid, WSTOPSIG(status)));
-#endif
-			} else if (WIFSIGNALED(status))
-			{
-				D(bug("child %d was killed by signal %d", pid, WTERMSIG(status)));
-			}
-		}
-	}
-}
-
 
 void HostExec::exec(const std::string& path) const
 {
@@ -282,6 +243,7 @@ void HostExec::exec(const std::string& path) const
 	}
 }
 
+
 int HostExec::doexecv(char *const argv[]) const
 {
 #if defined(_WIN32) && !defined(__CYGWIN___)
@@ -313,6 +275,8 @@ int HostExec::doexecv(char *const argv[]) const
 	{
 		D(bug("HostExec::exec: fork() failed"));
 		ret = errnoHost2Mint(errno, TOS_ENSMEM);
+		::close(pipefds[0]);
+		::close(pipefds[1]);
 	} else if (pid == 0)
 	{
 		::close(pipefds[0]);
@@ -340,29 +304,9 @@ int HostExec::doexecv(char *const argv[]) const
 		 * we get here if we could not read the errno from the pipe,
 		 * because the pipe was closed by a successful execv() in the child
 		 */
+		install_sigchild_handler();
 	}
 
-	{
-		static int signal_handler_installed;
-
-		if (!signal_handler_installed)
-		{
-			struct sigaction sa;
-			sigset_t set;
-
-			memset(&sa, 0, sizeof(sa));
-			sigemptyset(&set);
-#ifdef SA_NOCLDSTOP
-			sa.sa_flags |= SA_NOCLDSTOP;
-#endif
-			sa.sa_handler = child_signal;
-			sigaction(SIGCHLD, &sa, NULL);
-
-			signal_handler_installed = 1;
-		}
-	}
-
-	printf("execv: %d\n", ret);
 	return ret;
 #endif
 }

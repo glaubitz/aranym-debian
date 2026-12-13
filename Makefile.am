@@ -32,9 +32,18 @@ BUILT_SOURCES = \
 	$(top_srcdir)/atari/nfosmesa/osmesa_loadslb.c \
 	$(empty)
 
-version_date.h: $(top_srcdir)/ChangeLog
-	echo '/* generated from ChangeLog */' > $@
-	sed -n '/^20[0-9][0-9]\/[0-9]*\/[0-9]/p' < $(top_srcdir)/ChangeLog | sed 's/^\(20[0-9][0-9]\/[0-9]*\/[0-9]*\).*/#define VERSION_DATE "\1"/;q' >> $@
+version_date.h:
+	@echo generating $@
+	@( if test -f "$(top_srcdir)/.isrelease"; then \
+		echo '/* generated from version.h */'; \
+		echo '#define VERSION_DATE " " RELEASE_DATE " (release)"'; \
+	  elif test -d "$(top_srcdir)/.git"; then \
+		echo '/* generated from git log */'; \
+		cd "$(top_srcdir)" && git log -n 1 --pretty=format:'#define VERSION_DATE "-dev %ad (git:%h)"%n' --date=format:%Y/%m/%d; \
+	  else \
+		echo '/* generated from local source */'; \
+		echo '#define VERSION_DATE " " __DATE__ " (local)"'; \
+	  fi ) > $@
 
 built_sources: $(BUILT_SOURCES)
 
@@ -50,10 +59,14 @@ install-data-local:
 	$(INSTALL_DATA) $(top_srcdir)/BUGS $(DESTDIR)$(docdir)/BUGS
 	$(INSTALL_DATA) $(top_srcdir)/INSTALL $(DESTDIR)$(docdir)/INSTALL
 	$(INSTALL_DATA) $(top_srcdir)/doc/config $(DESTDIR)$(docdir)/config
+	$(INSTALL_DATA) $(top_srcdir)/doc/keymap $(DESTDIR)$(docdir)/keymap
 	$(INSTALL_DATA) $(top_srcdir)/atari/newdesk.inf $(DESTDIR)$(pkgdatadir)/atari/newdesk.inf
 	$(INSTALL_DATA) $(top_srcdir)/atari/mmusetup.cnf $(DESTDIR)$(pkgdatadir)/atari/mmusetup.cnf
 	$(INSTALL_DATA) $(top_srcdir)/atari/hostfs/bdconfig.sys $(DESTDIR)$(pkgdatadir)/atari/hostfs/bdconfig.sys
 	$(INSTALL_DATA) $(top_srcdir)/atari/hostfs/README $(DESTDIR)$(pkgdatadir)/atari/hostfs/README
+	$(INSTALL_DATA) $(top_srcdir)/extras/hostfs/hostfs.dos $(DESTDIR)$(pkgdatadir)/atari/hostfs/hostfs.dos
+	$(INSTALL_DATA) $(top_srcdir)/extras/nfcdrom/nfcdrom.bos $(DESTDIR)$(pkgdatadir)/atari/nfcdrom/nfcdrom.bos
+	$(INSTALL_DATA) $(top_srcdir)/extras/nfjpeg/nfjpeg.prg $(DESTDIR)$(pkgdatadir)/atari/nfjpeg/nfjpeg.prg
 	$(INSTALL_DATA) $(top_srcdir)/atari/nfosmesa/README $(DESTDIR)$(pkgdatadir)/atari/nfosmesa/README
 	$(INSTALL_DATA) $(top_srcdir)/atari/network/ethernet/nfeth-config/eth0-config.sh $(DESTDIR)$(pkgdatadir)/atari/network/eth0-config.sh
 	$(INSTALL_DATA) $(top_srcdir)/atari/network/ethernet/README $(DESTDIR)$(pkgdatadir)/atari/network/README
@@ -95,6 +108,9 @@ uninstall-local:
 	rm -f $(DESTDIR)$(pkgdatadir)/atari/mmusetup.cnf
 	rm -f $(DESTDIR)$(pkgdatadir)/atari/hostfs/bdconfig.sys
 	rm -f $(DESTDIR)$(pkgdatadir)/atari/hostfs/README
+	rm -f $(DESTDIR)$(pkgdatadir)/atari/hostfs/hostfs.dos
+	rm -f $(DESTDIR)$(pkgdatadir)/atari/nfcdrom/nfcdrom.bos
+	rm -f $(DESTDIR)$(pkgdatadir)/atari/nfjpeg/nfjpeg.prg
 	rm -f $(DESTDIR)$(pkgdatadir)/atari/nfosmesa/README
 	rm -f $(DESTDIR)$(pkgdatadir)/atari/network/eth0-config.sh
 	rm -f $(DESTDIR)$(pkgdatadir)/atari/network/README
@@ -289,6 +305,9 @@ EXTRA_DIST = \
 	BUGS FAQ README.md README-cygwin.in \
 	aranym.spec autogen.sh \
 	android atari contrib data tools \
+	extras/hostfs/hostfs.dos \
+	extras/nfcdrom/nfcdrom.bos \
+	extras/nfjpeg/nfjpeg.prg \
 	appimage/build.sh \
 	appimage/desktopintegration \
 	appimage/excludelist \

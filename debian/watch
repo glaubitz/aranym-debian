@@ -1,0 +1,5 @@
+Version: 5
+Search-Mode: plain
+Pgp-Mode: none
+Source: https://api.github.com/repos/aranym/aranym/releases?per_page=50
+Matching-Pattern: https://github\.com/aranym/aranym/releases/download/ARANYM_[\d_]+/aranym-([\d.]+)\.tar\.gz

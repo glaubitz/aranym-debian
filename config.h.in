@@ -4,12 +4,16 @@
 #ifndef __ARANYM_CONFIG_H__
 #define __ARANYM_CONFIG_H__
 
-#if defined(__linux__) && !defined(__ANDROID__)
+#undef HAVE_GLIBC
+#undef ENABLE_OLD_GLIBC
+#if defined(HAVE_GLIBC) && defined(ENABLE_OLD_GLIBC)
 #include "linux/libcwrap.h"
 #endif
 
 #ifndef _FORTIFY_SOURCE
+# if defined __OPTIMIZE__ && __OPTIMIZE__ > 0
 #  define _FORTIFY_SOURCE 2
+# endif
 #endif
 
 
@@ -74,11 +78,20 @@
 /* Define if you want to use Linux /dev/sequencer support */
 #undef ENABLE_MIDI_SEQUENCER
 
+/* Define if netbsd enabled */
+#undef ENABLE_NETBSD
+
+/* Define to support old glibc version glibc */
+#undef ENABLE_OLD_GLIBC
+
 /* Define if OpenGL enabled */
 #undef ENABLE_OPENGL
 
 /* Define if you want to use Linux /dev/parport access for parallel port */
 #undef ENABLE_PARALLELPARPORT
+
+/* Define if you want to use pipes for parallel port output */
+#undef ENABLE_PARALLELPIPE
 
 /* Define if you want to use Linux/X86 hardware access for parallel port */
 #undef ENABLE_PARALLELX86
@@ -168,6 +181,9 @@
 /* Define to 1 if you have the <dis-asm.h> header file. */
 #undef HAVE_DIS_ASM_H
 
+/* Define to 1 if you have the `exp10' function. */
+#undef HAVE_EXP10
+
 /* Define to 1 if you have the `exp10l' function. */
 #undef HAVE_EXP10L
 
@@ -200,6 +216,9 @@
 
 /* Define to 1 if you have the `floorl' function. */
 #undef HAVE_FLOORL
+
+/* Define to 1 if you have the `fork' function. */
+#undef HAVE_FORK
 
 /* Define if framework AppKit is available. */
 #undef HAVE_FRAMEWORK_APPKIT
@@ -242,6 +261,9 @@
 
 /* Define to 1 if you have the `gettimeofday' function. */
 #undef HAVE_GETTIMEOFDAY
+
+/* Define if using glibc */
+#undef HAVE_GLIBC
 
 /* Define to 1 if you have the <GL/osmesa.h> header file. */
 #undef HAVE_GL_OSMESA_H
@@ -325,9 +347,6 @@
 /* Define to 1 if you have the `memcpy' function. */
 #undef HAVE_MEMCPY
 
-/* Define to 1 if you have the <memory.h> header file. */
-#undef HAVE_MEMORY_H
-
 /* Define to 1 if you have the `mmap' function. */
 #undef HAVE_MMAP
 
@@ -369,6 +388,12 @@
 /* Define to 1 if you have the `pathconf' function. */
 #undef HAVE_PATHCONF
 
+/* Define to 1 if you have the `pipe' function. */
+#undef HAVE_PIPE
+
+/* Define to 1 if you have the `pow10' function. */
+#undef HAVE_POW10
+
 /* Define to 1 if you have the `pow10l' function. */
 #undef HAVE_POW10L
 
@@ -386,6 +411,9 @@
 
 /* Define to 1 if you have the `realpath' function. */
 #undef HAVE_REALPATH
+
+/* Define to 1 if you have the `rintl' function. */
+#undef HAVE_RINTL
 
 /* Define to 1 if you have the `roundl' function. */
 #undef HAVE_ROUNDL
@@ -428,6 +456,9 @@
 
 /* Define to 1 if you have the <stdint.h> header file. */
 #undef HAVE_STDINT_H
+
+/* Define to 1 if you have the <stdio.h> header file. */
+#undef HAVE_STDIO_H
 
 /* Define to 1 if you have the <stdlib.h> header file. */
 #undef HAVE_STDLIB_H
@@ -518,6 +549,9 @@
 /* Define to 1 if you have the <termio.h> header file. */
 #undef HAVE_TERMIO_H
 
+/* Define to 1 if you have the <time.h> header file. */
+#undef HAVE_TIME_H
+
 /* Define to 1 if you have the `truncate' function. */
 #undef HAVE_TRUNCATE
 
@@ -594,6 +628,9 @@
 /* Define if you want to use Clipboard */
 #undef NFCLIPBRD_SUPPORT
 
+/* Define if you want to use NF configuration */
+#undef NFCONFIG_SUPPORT
+
 /* Define if you want to use NF host exec driver */
 #undef NFEXEC_SUPPORT
 
@@ -657,9 +694,6 @@
 /* Define if you want protect end of memory */
 #undef RAMENDNEEDED
 
-/* Define as the return type of signal handlers (`int' or `void'). */
-#undef RETSIGTYPE
-
 /* Define if you want to use Linux /dev/rtc as source timer */
 #undef RTC_TIMER
 
@@ -699,14 +733,13 @@
 /* Define if using only small ATC */
 #undef SMALL_ATC
 
-/* Define to 1 if you have the ANSI C header files. */
+/* Define to 1 if all of the C90 standard headers exist (not just the ones
+   required in a freestanding environment). This macro is provided for
+   backward compatibility; new code need not use it. */
 #undef STDC_HEADERS
 
 /* Define if you want to use ATA CD-ROM emulation */
 #undef SUPPORT_CDROM
-
-/* Define to 1 if you can safely include both <sys/time.h> and <time.h>. */
-#undef TIME_WITH_SYS_TIME
 
 /* Define to 1 if your <sys/time.h> declares `struct tm'. */
 #undef TM_IN_SYS_TIME
@@ -737,11 +770,6 @@
 # ifndef WORDS_BIGENDIAN
 #  undef WORDS_BIGENDIAN
 # endif
-#endif
-
-/* Enable large inode numbers on Mac OS X 10.5.  */
-#ifndef _DARWIN_USE_64_BIT_INODE
-# define _DARWIN_USE_64_BIT_INODE 1
 #endif
 
 /* Number of bits in a file offset, on hosts where this is settable. */

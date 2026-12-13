@@ -28,6 +28,7 @@
 #include "main.h"
 #include "input.h"
 #include "hardware.h"
+#include "scc.h"
 #include "parameters.h"
 #include "host.h"			// for the HostScreen
 #include "parameters.h"
@@ -35,6 +36,7 @@
 #include "bootos_tos.h"
 #include "bootos_emutos.h"
 #include "bootos_linux.h"
+#include "bootos_netbsd.h"
 #include "aranym_exception.h"
 #include "disasm-glue.h"
 
@@ -201,6 +203,11 @@ void invoke200HzInterrupt()
 		VBL_counter -= VBL_MS;
 		do_vbl_irq();
 	}
+	{
+		Parallel *parallel = getYAMAHA()->parallel;
+		if (parallel)
+			parallel->check_pipe();
+	}
 }
 
 #ifdef RTC_TIMER
@@ -271,12 +278,70 @@ static void KillRTCTimer(void)
 #endif
 
 /*
- * my_callback_function() is called every 10 miliseconds (~ 100 Hz)
+ * my_callback_function() is called every 10 milliseconds (~ 100 Hz)
  */
 Uint32 my_callback_function(Uint32 /*interval*/, void * /*param*/)
 {
 	TriggerInternalIRQ();
 	return 10;					// come back in 10 milliseconds
+}
+
+static bool InitEmutos(void)
+{
+	try {
+		bootOs = new EmutosBootOs();
+		return true;
+	} catch (AranymException &e) {
+		/* Could not init EmuTOS */
+		panicbug("%s", e.getErrorMessage());
+		return false;
+	}
+}
+
+static bool IsEmutosImage(const char *path)
+{
+	char header[0x30];
+	FILE *f = fopen(path, "rb");
+	bool ok = f && fread(header, sizeof(header), 1, f) == 1 && memcmp(header + 0x2c, "ETOS", 4) == 0;
+	if (f)
+		fclose(f);
+	return ok;
+}
+
+/*
+ * Point the EmuTOS path to the image in the config folder, downloading it
+ * first if needed. If the config folder is read-only, download into the
+ * temporary folder (each time ARAnyM starts).
+ */
+static bool DownloadEmutos(void)
+{
+	char path[1024];
+	getConfFilename(EMUTOS_FILENAME, path, sizeof(path));
+	if (IsEmutosImage(path)) {
+		safe_strncpy(bx_options.tos.emutos_path, path, sizeof(bx_options.tos.emutos_path));
+		return true;
+	}
+
+	const char *tmp = getenv("TMPDIR");
+	if (tmp == NULL) tmp = getenv("TEMP");
+	if (tmp == NULL) tmp = "/tmp";
+	char tmppath[1024];
+	snprintf(tmppath, sizeof(tmppath), "%s/%s", tmp, EMUTOS_FILENAME);
+	const char *paths[] = { path, tmppath };
+
+	infoprint("Downloading EmuTOS from %s", EMUTOS_URL);
+	for (unsigned i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+		char part[1024 + 8];
+		snprintf(part, sizeof(part), "%s.part", paths[i]);
+		if (HostFilesys::download(EMUTOS_URL, part) && IsEmutosImage(part) && rename(part, paths[i]) == 0) {
+			infoprint("EmuTOS saved to '%s'", paths[i]);
+			safe_strncpy(bx_options.tos.emutos_path, paths[i], sizeof(bx_options.tos.emutos_path));
+			return true;
+		}
+		unlink(part);
+	}
+	panicbug("Could not download EmuTOS");
+	return false;
 }
 
 /*
@@ -301,6 +366,14 @@ bool InitOS(void)
 			/* Could not init Linux/m68k */
 			panicbug("%s", e.getErrorMessage());
 		}
+	} else if (boot_netbsd) {
+		try {
+			bootOs = new NetbsdBootOs();
+			return true;
+		} catch (AranymException &e) {
+			/* Could not init NetBSD/m68k */
+			panicbug("%s", e.getErrorMessage());
+		}
 	}
 
 	/* Try TOS */
@@ -314,17 +387,12 @@ bool InitOS(void)
 		}
 	}
 
-	/* Try EmuTOS */
-	try {
-		bootOs = new EmutosBootOs();
+	/* Try EmuTOS, the one in the config folder, or download it */
+	if (InitEmutos() || (DownloadEmutos() && InitEmutos()))
 		return true;
-	} catch (AranymException &e) {
-		/* Could not init EmuTOS */
-		panicbug("%s", e.getErrorMessage());
-	}
 
 	guialert("No operating system found. ARAnyM can not boot!\n"
-			 "Visit http://emutos.sourceforge.net/ and get your copy of EmuTOS now.");
+			 "Visit https://emutos.sourceforge.io/ and get your copy of EmuTOS now.");
 	return false;
 }
 
@@ -334,7 +402,9 @@ bool InitOS(void)
 
 bool InitAll(void)
 {
+#ifdef SDL_GUI
 	bool needToReboot = false;
+#endif
 
 #ifndef NOT_MALLOC
 	if (ROMBaseHost == NULL) {
@@ -363,6 +433,14 @@ bool InitAll(void)
 		putenv((char *)"CYGWIN=nodosfilewarning");
 #endif
 
+#ifdef SDL_HINT_LOGGING
+	// ARAnyM does not use SDL_Log(), but some SDL releases leave debug
+	// messages in it (SDL 2.32.10 logs every relative mouse motion on
+	// Windows), which flood the console. The SDL_LOGGING environment
+	// variable still overrides this.
+	SDL_SetHint(SDL_HINT_LOGGING, "app=warn");
+#endif
+
  	int sdlInitParams = SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK
 		| SDL_INIT_NOPARACHUTE;
 #if defined(NFCDROM_SUPPORT) && !SDL_VERSION_ATLEAST(2, 0, 0)
@@ -374,6 +452,8 @@ bool InitAll(void)
 		return false;
 	}
 	atexit(SDL_Quit);
+	infoprint("Using video driver %s", SDL_GetVideoDriverName());
+	infoprint("Using audio driver %s", SDL_GetAudioDriverName());
 
 	host = new Host();
 
@@ -381,7 +461,7 @@ bool InitAll(void)
 	InterruptFlagLock = SDL_CreateMutex();
 
 	CPUType = 4;
-	FPUType = 1;
+	FPUType = CPUType == 4 || CPUType == 6 ? CPUType : 1;
 
 #ifdef HAVE_DISASM_M68K
 	D(bug("Initializing disassembler..."));
@@ -430,12 +510,14 @@ bool InitAll(void)
 
 	if (! InitOS())
 	{
+#ifdef SDL_GUI
 		startupGUI = true;
 		needToReboot = true;
+#endif
 	}
 	
 #ifdef SDL_GUI
-	isGuiAvailable = SDLGui_Init();
+	isGuiAvailable = SDLGui_Init() && strcmp(SDL_GetVideoDriverName(), "dummy") != 0;
 	
 	if (isGuiAvailable && startupGUI) {
 		do

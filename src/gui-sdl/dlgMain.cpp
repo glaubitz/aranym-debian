@@ -50,9 +50,12 @@
 #define SDLGUI_INCLUDE_MAINDLG
 #include "sdlgui.sdl"
 
+static char const equals[] = "=======================================";
+static char const spaces[] = "                                       ";
+
 static const char *ABOUT_TEXT =
-"            %s\n"
-"            =============\n"
+"%.*s%s\n"
+"%.*s%.*s\n"
 "\n"
 "ARAnyM as an Open Source project has\n"
 "been developed by a loosely knit team\n"
@@ -83,21 +86,10 @@ static const char *MEMORY_TEXT =
 "You have to restart ARAnyM.";
 
 
-static void setState(int index, int bits, bool set)
-{
-	if (set)
-		maindlg[index].state |= bits;
-	else
-		maindlg[index].state &= ~bits;
-}
-
 DlgMain::DlgMain(SGOBJ *dlg)
 	: Dialog(dlg), state(STATE_MAIN), dlgFileSelect(NULL)
 {
 	memset(path, 0, sizeof(path));
-	// if no bootOs available then disable the Reboot button
-	setState(WARMREBOOT, SG_DISABLED, bootOs == NULL);
-	setState(COLDREBOOT, SG_DISABLED, bootOs == NULL);
 }
 
 DlgMain::~DlgMain()
@@ -110,6 +102,7 @@ DlgMain::~DlgMain()
 #ifndef HAVE_VASPRINTF
 extern "C" int vasprintf(char **, const char *, va_list);
 #endif
+
 
 static void aboutalert(const char *fmt, ...)
 {
@@ -136,7 +129,20 @@ int DlgMain::processDialog(void)
 
 	switch(return_obj) {
 		case ABOUT:
-			aboutalert(ABOUT_TEXT, version_string);
+			{
+				int version_len = (int)strlen(version_string);
+				int padlen = (int)strlen(spaces);
+				int equal_len = version_len;
+				if (version_len >= padlen)
+				{
+					equal_len = padlen;
+					padlen = 0;
+				} else
+				{
+					padlen = (padlen - version_len) / 2;
+				}
+				aboutalert(ABOUT_TEXT, padlen, spaces, version_string, padlen, spaces, equal_len, equals);
+			}
 			break;
 		case DISCS:
 			SDLGui_Open(DlgDiskOpen());
@@ -174,12 +180,13 @@ int DlgMain::processDialog(void)
 			SaveSettings();
 			break;
 		case WARMREBOOT:
-			if (bootOs != NULL)
-				retval = Dialog::GUI_WARMREBOOT;
-			break;
 		case COLDREBOOT:
-			if (bootOs != NULL)
-				retval = Dialog::GUI_COLDREBOOT;
+			// No OS booted yet (none was found at startup): closing the
+			// GUI makes InitAll() try to boot the one selected now.
+			if (bootOs == NULL)
+				retval = Dialog::GUI_CLOSE;
+			else
+				retval = return_obj == WARMREBOOT ? Dialog::GUI_WARMREBOOT : Dialog::GUI_COLDREBOOT;
 			break;
 		case SHUTDOWN:
 			retval = Dialog::GUI_SHUTDOWN;

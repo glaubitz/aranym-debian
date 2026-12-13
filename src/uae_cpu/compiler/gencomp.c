@@ -146,6 +146,13 @@ static int comp_index=0;
 #  endif
 #endif
 
+#define GENA_GETV_NO_FETCH	0
+#define GENA_GETV_FETCH		1
+#define GENA_GETV_FETCH_ALIGN 2
+#define GENA_MOVEM_DO_INC	0
+#define GENA_MOVEM_NO_INC	1
+#define GENA_MOVEM_MOVE16	2
+
 
 static int cond_codes[]={-1,-1,
 		NATIVE_CC_HI,NATIVE_CC_LS,
@@ -261,6 +268,7 @@ finish_braces (void)
 {
     while (n_braces > 0)
 	close_brace ();
+    comprintf ("\n");
 }
 
 static inline void gen_update_next_handler(void)
@@ -354,7 +362,39 @@ swap_opcode (void)
 static void
 sync_m68k_pc (void)
 {
-	comprintf("\t if (m68k_pc_offset > SYNC_PC_OFFSET) sync_m68k_pc();\n");
+	comprintf("    if (m68k_pc_offset > SYNC_PC_OFFSET)\n        sync_m68k_pc();\n");
+}
+
+
+static void gen_set_fault_pc(void)
+{
+	start_brace();
+	comprintf("\tsync_m68k_pc();\n");
+	comprintf("\tuae_u32 retadd=start_pc+((char *)comp_pc_p-(char *)start_pc_p)+m68k_pc_offset;\n");
+	comprintf("\tint ret=scratchie++;\n"
+		  "\tmov_l_ri(ret,retadd);\n"
+		  "\tmov_l_mr((uintptr)&regs.fault_pc,ret);\n");
+}
+
+
+static void gen_sync_real_pc(void)
+{
+	comprintf("\tgen_sync_real_pc(start_pc+((char *)comp_pc_p-(char *)start_pc_p)+m68k_pc_offset);\n");
+}
+
+
+static void make_sr(void)
+{
+	start_brace();
+	comprintf("\tint sr = scratchie++;\n");
+	comprintf("\tint tmp = scratchie++;\n");
+	comprintf("\tcompemu_make_sr(sr, tmp);\n");
+}
+
+
+static void disasm_this_inst(void)
+{
+	comprintf("\tdisasm_this_inst = true;\n");
 }
 
 
@@ -367,8 +407,8 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 	switch (mode)
 	{
 	case Dreg: /* Do we need to check dodgy here? */
-		assert (!movem);
-		if (getv == 1 || getv == 2)
+		assert (movem == GENA_MOVEM_DO_INC);
+		if (getv == GENA_GETV_FETCH || getv == GENA_GETV_FETCH_ALIGN)
 		{
 			/* We generate the variable even for getv==2, so we can use
 			 it as a destination for MOVE */
@@ -377,12 +417,12 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 		return;
 
 	case Areg:
-		assert (!movem);
-		if (getv == 1 || getv == 2)
+		assert (movem == GENA_MOVEM_DO_INC);
+		if (getv == GENA_GETV_FETCH || getv == GENA_GETV_FETCH_ALIGN)
 		{
 			/* see above */
 			comprintf("\tint %s = dodgy ? scratchie++ : %s + 8;\n", name, reg);
-			if (getv == 1)
+			if (getv == GENA_GETV_FETCH)
 			{
 				comprintf("\tif (dodgy) \n");
 				comprintf("\t\tmov_l_rr(%s, %s + 8);\n", name, reg);
@@ -403,7 +443,7 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 		switch (size)
 		{
 		case sz_byte:
-			if (movem)
+			if (movem != GENA_MOVEM_DO_INC)
 			{
 				comprintf("\tint %sa = dodgy ? scratchie++ : %s + 8;\n", name, reg);
 				comprintf("\tif (dodgy)\n");
@@ -418,7 +458,7 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 			}
 			break;
 		case sz_word:
-			if (movem)
+			if (movem != GENA_MOVEM_DO_INC)
 			{
 				comprintf("\tint %sa=dodgy?scratchie++:%s+8;\n", name, reg);
 				comprintf("\tif (dodgy) \n");
@@ -433,7 +473,7 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 			}
 			break;
 		case sz_long:
-			if (movem)
+			if (movem != GENA_MOVEM_DO_INC)
 			{
 				comprintf("\tint %sa = dodgy ? scratchie++ : %s + 8;\n", name, reg);
 				comprintf("\tif (dodgy)\n");
@@ -487,7 +527,7 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 		comprintf("\tmov_l_ri(%sa, %s); /* absl */\n", name, gen_nextilong());
 		break;
 	case imm:
-		assert (getv == 1);
+		assert (getv == GENA_GETV_FETCH);
 		switch (size)
 		{
 		case sz_byte:
@@ -508,22 +548,22 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 		}
 		return;
 	case imm0:
-		assert (getv == 1);
+		assert (getv == GENA_GETV_FETCH);
 		comprintf("\tint %s = scratchie++;\n", name);
 		comprintf("\tmov_l_ri(%s, (uae_s32)(uae_s8)%s);\n", name, gen_nextibyte());
 		return;
 	case imm1:
-		assert (getv == 1);
+		assert (getv == GENA_GETV_FETCH);
 		comprintf("\tint %s = scratchie++;\n", name);
 		comprintf("\tmov_l_ri(%s, (uae_s32)(uae_s16)%s);\n", name, gen_nextiword());
 		return;
 	case imm2:
-		assert (getv == 1);
+		assert (getv == GENA_GETV_FETCH);
 		comprintf("\tint %s = scratchie++;\n", name);
 		comprintf("\tmov_l_ri(%s, %s);\n", name, gen_nextilong());
 		return;
 	case immi:
-		assert (getv == 1);
+		assert (getv == GENA_GETV_FETCH);
 		comprintf("\tint %s = scratchie++;\n", name);
 		comprintf("\tmov_l_ri(%s, %s);\n", name, reg);
 		return;
@@ -534,7 +574,7 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 
 	/* We get here for all non-reg non-immediate addressing modes to
 	 * actually fetch the value. */
-	if (getv == 1)
+	if (getv == GENA_GETV_FETCH)
 	{
 		char astring[80];
 		sprintf(astring, "%sa", name);
@@ -574,7 +614,7 @@ static void genamode(amodes mode, const char *reg, wordsizes size, const char *n
 
 	/* We now might have to fix up the register for pre-dec or post-inc
 	 * addressing modes. */
-	if (!movem)
+	if (movem == GENA_MOVEM_DO_INC)
 	{
 		switch (mode)
 		{
@@ -703,8 +743,8 @@ static void genmov16(uae_u32 opcode, struct instr *curi)
 	}
 	else {
 		/* Other variants */
-		genamode (curi->smode, "srcreg", curi->size, "src", 0, 2);
-		genamode (curi->dmode, "dstreg", curi->size, "dst", 0, 2);
+		genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_NO_FETCH, GENA_MOVEM_MOVE16);
+		genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_NO_FETCH, GENA_MOVEM_MOVE16);
 		comprintf("\tmov_l_rr(src,srca);\n");
 		comprintf("\tmov_l_rr(dst,dsta);\n");
 	}
@@ -769,7 +809,7 @@ genmovemel (uae_u16 opcode)
     comprintf ("\tint native=scratchie++;\n");
     comprintf ("\tint i;\n");
     comprintf ("\tsigned char offset=0;\n");
-    genamode (table68k[opcode].dmode, "dstreg", table68k[opcode].size, "src", 2, 1);
+    genamode (table68k[opcode].dmode, "dstreg", table68k[opcode].size, "src", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_NO_INC);
 #ifdef UAE
 	if (table68k[opcode].size == sz_long)
 	    comprintf("\tif (1 && !special_mem) {\n");
@@ -842,7 +882,7 @@ genmovemle (uae_u16 opcode)
     comprintf ("\tint i;\n");
     comprintf ("\tint tmp=scratchie++;\n");
     comprintf ("\tsigned char offset=0;\n");
-    genamode (table68k[opcode].dmode, "dstreg", table68k[opcode].size, "src", 2, 1);
+    genamode (table68k[opcode].dmode, "dstreg", table68k[opcode].size, "src", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_NO_INC);
 
 #ifdef UAE
     /* *Sigh* Some clever geek realized that the fastest way to copy a
@@ -1378,8 +1418,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_OR_AND_EOR
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	switch(curi->mnemo) {
 	 case i_OR: genflags (flag_or, curi->size, "", "src", "dst"); break;
 	 case i_AND: genflags (flag_and, curi->size, "", "src", "dst"); break;
@@ -1403,8 +1443,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_SUB
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	genflags (flag_sub, curi->size, "", "src", "dst");
 	genastore ("dst", curi->dmode, "dstreg", curi->size, "dst");
 	break;
@@ -1413,8 +1453,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_SUBA
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", sz_long, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", sz_long, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace();
 	comprintf("\tint tmp=scratchie++;\n");
 	switch(curi->size) {
@@ -1432,8 +1472,8 @@ gen_opcode (unsigned int opcode)
     failure;
 #endif
 	isaddx;
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	genflags (flag_subx, curi->size, "", "src", "dst");
 	genastore ("dst", curi->dmode, "dstreg", curi->size, "dst");
 	break;
@@ -1447,8 +1487,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_ADD
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	genflags (flag_add, curi->size, "", "src", "dst");
 	genastore ("dst", curi->dmode, "dstreg", curi->size, "dst");
 	break;
@@ -1457,8 +1497,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_ADDA
 	failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", sz_long, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", sz_long, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace();
 	comprintf("\tint tmp=scratchie++;\n");
 	switch(curi->size) {
@@ -1476,8 +1516,8 @@ gen_opcode (unsigned int opcode)
     failure;
 #endif
 	isaddx;
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace();
 	genflags (flag_addx, curi->size, "", "src", "dst");
 	genastore ("dst", curi->dmode, "dstreg", curi->size, "dst");
@@ -1492,7 +1532,7 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_NEG
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace ();
 	comprintf("\tint dst=scratchie++;\n");
 	comprintf("\tmov_l_ri(dst,0);\n");
@@ -1505,7 +1545,7 @@ gen_opcode (unsigned int opcode)
     failure;
 #endif
 	isaddx;
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace ();
 	comprintf("\tint dst=scratchie++;\n");
 	comprintf("\tmov_l_ri(dst,0);\n");
@@ -1522,7 +1562,7 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_CLR
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 2, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_DO_INC);
 	start_brace();
 	comprintf("\tint dst=scratchie++;\n");
 	comprintf("\tmov_l_ri(dst,0);\n");
@@ -1534,7 +1574,7 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_NOT
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace ();
 	comprintf("\tint dst=scratchie++;\n");
 	comprintf("\tmov_l_ri(dst,0xffffffff);\n");
@@ -1546,7 +1586,7 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_TST
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	genflags (flag_logical, curi->size, "src", "", "");
 	break;
      case i_BCHG:
@@ -1556,8 +1596,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_BCHG_BCLR_BSET_BTST
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace();
 	comprintf("\tint s=scratchie++;\n"
 		  "\tint tmp=scratchie++;\n"
@@ -1598,8 +1638,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_CMPM_CMP
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace ();
 	genflags (flag_cmp, curi->size, "", "src", "dst");
 	break;
@@ -1608,8 +1648,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_CMPA
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", sz_long, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", sz_long, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace();
 	comprintf("\tint tmps=scratchie++;\n");
 	switch(curi->size) {
@@ -1640,14 +1680,14 @@ gen_opcode (unsigned int opcode)
 	switch(curi->dmode) {
 	 case Dreg:
 	 case Areg:
-	    genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	    genamode (curi->dmode, "dstreg", curi->size, "dst", 2, 0);
+	    genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	    genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_DO_INC);
 	    genflags (flag_mov, curi->size, "", "src", "dst");
 	    genastore ("dst", curi->dmode, "dstreg", curi->size, "dst");
 	    break;
 	 default: /* It goes to memory, not a register */
-	    genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	    genamode (curi->dmode, "dstreg", curi->size, "dst", 2, 0);
+	    genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	    genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_DO_INC);
 	    genflags (flag_logical, curi->size, "src", "", "");
 	    genastore ("src", curi->dmode, "dstreg", curi->size, "dst");
 	    break;
@@ -1658,8 +1698,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_MOVEA
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 2, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_DO_INC);
 
 	start_brace();
 	comprintf("\tint tmps=scratchie++;\n");
@@ -1685,7 +1725,7 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_SWAP
     failure;
 #endif
-	genamode (curi->smode, "srcreg", sz_long, "src", 1, 0);
+	genamode (curi->smode, "srcreg", sz_long, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	comprintf("\tdont_care_flags();\n");
 	comprintf("\trol_l_ri(src,16);\n");
 	genflags (flag_logical, sz_long, "src", "", "");
@@ -1696,8 +1736,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_EXG
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace();
 	comprintf("\tint tmp=scratchie++;\n"
 		  "\tmov_l_rr(tmp,src);\n");
@@ -1709,7 +1749,7 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_EXT
 	failure;
 #endif
-	genamode (curi->smode, "srcreg", sz_long, "src", 1, 0);
+	genamode (curi->smode, "srcreg", sz_long, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	comprintf("\tdont_care_flags();\n");
 	start_brace ();
 	switch (curi->size)
@@ -1750,7 +1790,31 @@ gen_opcode (unsigned int opcode)
 	break;
 
 	 case i_TRAP:
+#ifdef DISABLE_I_TRAP
+	failure;
+#endif
 	isjump;
+	mayfail;
+	start_brace();
+	comprintf("    int trapno = srcreg + 32;\n");
+	gen_set_fault_pc();
+	make_sr();
+	comprintf("    compemu_enter_super(sr);\n");
+	comprintf("    compemu_exc_make_frame(0, sr, ret, trapno, scratchie);\n");
+	comprintf("    forget_about(ret);\n");
+	/* m68k_setpc (get_long (regs.vbr + 4*nr)); */
+	start_brace();
+	comprintf("    int srca = scratchie++;\n");
+	comprintf("    mov_l_rm(srca, (uintptr)&regs.vbr);\n");
+	comprintf("    mov_l_brR(srca, srca, MEMBaseDiff + trapno * 4); mid_bswap_32(srca);\n");
+	comprintf("    mov_l_mr((uintptr)&regs.pc, srca);\n");
+	comprintf("    get_n_addr_jmp(srca, PC_P, scratchie);\n");
+	comprintf("    mov_l_mr((uintptr)&regs.pc_oldp, PC_P);\n");
+	gen_update_next_handler();
+	disasm_this_inst(); /* for debugging only */
+	/*
+	 * this currently deactivates this feature, since it does not work yet
+	 */
 	failure;
 	break;
 
@@ -1786,17 +1850,17 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_RTD
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "offs", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "offs", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	/* offs is constant */
 	comprintf("\tadd_l_ri(offs,4);\n");
 	start_brace();
 	comprintf("\tint newad=scratchie++;\n"
-		  "\treadlong(15,newad,scratchie);\n"
+		  "\treadlong(SP_REG,newad,scratchie);\n"
 		  "\tmov_l_mr((uintptr)&regs.pc,newad);\n"
 		  "\tget_n_addr_jmp(newad,PC_P,scratchie);\n"
 		  "\tmov_l_mr((uintptr)&regs.pc_oldp,PC_P);\n"
 		  "\tm68k_pc_offset=0;\n"
-		  "\tadd_l(15,offs);\n");
+		  "\tadd_l(SP_REG,offs);\n");
 	gen_update_next_handler();
 	isjump;
 	break;
@@ -1805,14 +1869,14 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_LINK
     failure;
 #endif
-	genamode (curi->smode, "srcreg", sz_long, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "offs", 1, 0);
-	comprintf("\tsub_l_ri(15,4);\n"
-		  "\twritelong_clobber(15,src,scratchie);\n"
-		  "\tmov_l_rr(src,15);\n");
+	genamode (curi->smode, "srcreg", sz_long, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "offs", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	comprintf("\tsub_l_ri(SP_REG,4);\n"
+		  "\twritelong_clobber(SP_REG,src,scratchie);\n"
+		  "\tmov_l_rr(src,SP_REG);\n");
 	if (curi->size==sz_word)
 	    comprintf("\tsign_extend_16_rr(offs,offs);\n");
-	comprintf("\tadd_l(15,offs);\n");
+	comprintf("\tadd_l(SP_REG,offs);\n");
 	genastore ("src", curi->smode, "srcreg", sz_long, "src");
 	break;
 
@@ -1820,10 +1884,10 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_UNLK
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	comprintf("\tmov_l_rr(15,src);\n"
-		  "\treadlong(15,src,scratchie);\n"
-		  "\tadd_l_ri(15,4);\n");
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	comprintf("\tmov_l_rr(SP_REG,src);\n"
+		  "\treadlong(SP_REG,src,scratchie);\n"
+		  "\tadd_l_ri(SP_REG,4);\n");
 	genastore ("src", curi->smode, "srcreg", curi->size, "src");
 	break;
 
@@ -1832,12 +1896,12 @@ gen_opcode (unsigned int opcode)
 	failure;
 #endif
 	comprintf("\tint newad=scratchie++;\n"
-		  "\treadlong(15,newad,scratchie);\n"
-		  "\tmov_l_mr((uintptr)&regs.pc,newad);\n"
+		  "\treadlong(SP_REG,newad,scratchie);\n"
+		  "\tmov_l_mr(uae_p32(&regs.pc),newad);\n"
 		  "\tget_n_addr_jmp(newad,PC_P,scratchie);\n"
-		  "\tmov_l_mr((uintptr)&regs.pc_oldp,PC_P);\n"
+		  "\tmov_l_mr(uae_p32(&regs.pc_oldp),PC_P);\n"
 		  "\tm68k_pc_offset=0;\n"
-		  "\tlea_l_brr(15,15,4);\n");
+		  "\tlea_l_brr(SP_REG,SP_REG,4);\n");
 	gen_update_next_handler();
 	isjump;
 	break;
@@ -1857,13 +1921,13 @@ gen_opcode (unsigned int opcode)
     failure;
 #endif
 	isjump;
-	genamode (curi->smode, "srcreg", curi->size, "src", 0, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_NO_FETCH, GENA_MOVEM_DO_INC);
 	start_brace();
 	comprintf("\tuae_u32 retadd=start_pc+((char *)comp_pc_p-(char *)start_pc_p)+m68k_pc_offset;\n");
 	comprintf("\tint ret=scratchie++;\n"
 		  "\tmov_l_ri(ret,retadd);\n"
-		  "\tsub_l_ri(15,4);\n"
-		  "\twritelong_clobber(15,ret,scratchie);\n");
+		  "\tsub_l_ri(SP_REG,4);\n"
+		  "\twritelong_clobber(SP_REG,ret,scratchie);\n");
 	comprintf("\tmov_l_mr((uintptr)&regs.pc,srca);\n"
 		  "\tget_n_addr_jmp(srca,PC_P,scratchie);\n"
 		  "\tmov_l_mr((uintptr)&regs.pc_oldp,PC_P);\n"
@@ -1876,7 +1940,7 @@ gen_opcode (unsigned int opcode)
     failure;
 #endif
 	isjump;
-	genamode (curi->smode, "srcreg", curi->size, "src", 0, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_NO_FETCH, GENA_MOVEM_DO_INC);
 	comprintf("\tmov_l_mr((uintptr)&regs.pc,srca);\n"
 		  "\tget_n_addr_jmp(srca,PC_P,scratchie);\n"
 		  "\tmov_l_mr((uintptr)&regs.pc_oldp,PC_P);\n"
@@ -1889,18 +1953,19 @@ gen_opcode (unsigned int opcode)
     failure;
 #endif
 	is_const_jump;
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace();
 	comprintf("\tuae_u32 retadd=start_pc+((char *)comp_pc_p-(char *)start_pc_p)+m68k_pc_offset;\n");
 	comprintf("\tint ret=scratchie++;\n"
 		  "\tmov_l_ri(ret,retadd);\n"
-		  "\tsub_l_ri(15,4);\n"
-		  "\twritelong_clobber(15,ret,scratchie);\n");
+		  "\tsub_l_ri(SP_REG,4);\n"
+		  "\twritelong_clobber(SP_REG,ret,scratchie);\n");
 	comprintf("\tadd_l_ri(src,m68k_pc_offset_thisinst+2);\n");
 	comprintf("\tm68k_pc_offset=0;\n");
 	comprintf("\tadd_l(PC_P,src);\n");
 
 	comprintf("\tcomp_pc_p=(uae_u8*)(uintptr)get_const(PC_P);\n");
+	gen_update_next_handler();
 	break;
 
      case i_Bcc:
@@ -1908,7 +1973,7 @@ gen_opcode (unsigned int opcode)
     failure;
 #endif
 	comprintf("\tuae_u32 v,v1,v2;\n");
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	/* That source is an immediate, so we can clobber it with abandon */
 	switch(curi->size) {
 	 case sz_byte: comprintf("\tsign_extend_8_rr(src,src);\n"); break;
@@ -1967,8 +2032,8 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_LEA
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 0, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 2, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_NO_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_DO_INC);
 	genastore ("srca", curi->dmode, "dstreg", curi->size, "dst");
 	break;
 
@@ -1984,8 +2049,8 @@ gen_opcode (unsigned int opcode)
 	    table68k[opcode].smode==Ad8r)
 	    comprintf("if (srcreg==7) dodgy=1;\n");
 
-	genamode (curi->smode, "srcreg", curi->size, "src", 0, 0);
-	genamode (Apdi, "7", sz_long, "dst", 2, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_NO_FETCH, GENA_MOVEM_DO_INC);
+	genamode (Apdi, "7", sz_long, "dst", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_DO_INC);
 	genastore ("srca", Apdi, "7", sz_long, "dst");
 	break;
 
@@ -1995,8 +2060,8 @@ gen_opcode (unsigned int opcode)
 #endif
 	isjump;
 	uses_cmov;
-	genamode (curi->smode, "srcreg", curi->size, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "offs", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "offs", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 
 	/* That offs is an immediate, so we can clobber it with abandon */
 	switch(curi->size) {
@@ -2028,7 +2093,7 @@ gen_opcode (unsigned int opcode)
 	 case 1:
 	    comprintf("\tstart_needflags();\n");
 	    comprintf("\tsub_w_ri(src,1);\n");
-	    comprintf("\t end_needflags();\n");
+	    comprintf("\tend_needflags();\n");
 	    start_brace();
 	    comprintf("\tuae_u32 v2,v;\n"
 		      "\tuae_u32 v1=get_const(PC_P);\n");
@@ -2062,9 +2127,9 @@ gen_opcode (unsigned int opcode)
 	       so whether we move them around doesn't matter. However,
 	       if cc=false, we have offs==jump_pc, and src==nsrc-1 */
 
-	    comprintf("\t start_needflags();\n");
+	    comprintf("\tstart_needflags();\n");
 	    comprintf("\ttest_w_rr(nsrc,nsrc);\n");
-	    comprintf("\t end_needflags();\n");
+	    comprintf("\tend_needflags();\n");
 	    comprintf("\tcmov_l_rr(PC_P,offs,%d);\n", NATIVE_CC_NE);
 	    break;
 	 default: assert(0);
@@ -2077,7 +2142,7 @@ gen_opcode (unsigned int opcode)
 #ifdef DISABLE_I_SCC
     failure;
 #endif
-	genamode (curi->smode, "srcreg", curi->size, "src", 2, 0);
+	genamode (curi->smode, "srcreg", curi->size, "src", GENA_GETV_FETCH_ALIGN, GENA_MOVEM_DO_INC);
 	start_brace ();
 	comprintf ("\tint val = scratchie++;\n");
 
@@ -2130,8 +2195,8 @@ gen_opcode (unsigned int opcode)
 	failure;
 #endif
 	comprintf("\tdont_care_flags();\n");
-	genamode (curi->smode, "srcreg", sz_word, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", sz_word, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", sz_word, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", sz_word, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	/* To do 16x16 unsigned multiplication, we actually use
 	   32x32 signed, and zero-extend the registers first.
 	   That solves the problem of MUL needing dedicated registers
@@ -2148,8 +2213,8 @@ gen_opcode (unsigned int opcode)
     failure;
 #endif
 	comprintf("\tdont_care_flags();\n");
-	genamode (curi->smode, "srcreg", sz_word, "src", 1, 0);
-	genamode (curi->dmode, "dstreg", sz_word, "dst", 1, 0);
+	genamode (curi->smode, "srcreg", sz_word, "src", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", sz_word, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	comprintf("\tsign_extend_16_rr(scratchie,src);\n"
 		  "\tsign_extend_16_rr(dst,dst);\n"
 		  "\timul_32_32(dst,scratchie);\n");
@@ -2173,16 +2238,17 @@ gen_opcode (unsigned int opcode)
 #endif
 	mayfail;
 	if (curi->smode==Dreg) {
-	    comprintf("if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
-		"  FAIL(1);\n"
-		"  " RETURN "\n"
-		"} \n");
+	    comprintf(
+	    	"    if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
+			"        FAIL(1);\n"
+			"        " RETURN "\n"
+			"    }\n");
 	    start_brace();
 	}
 	comprintf("\tdont_care_flags();\n");
 
-	genamode (curi->smode, "srcreg", curi->size, "cnt", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "data", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "cnt", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "data", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 
 	start_brace();
 	if (!noflags)
@@ -2191,31 +2257,40 @@ gen_opcode (unsigned int opcode)
 		uses_cmov;
 		start_brace();
 		comprintf("\tint zero = scratchie++;\n");
+		comprintf("\tint tmpcnt = scratchie++;\n");
 		comprintf("\tint minus1 = scratchie++;\n");
-		comprintf("\tand_l_ri(cnt,63);\n");
+		comprintf("\tint cdata = minus1;\n");
+		comprintf("\tmov_l_rr(tmpcnt,cnt);\n");
+		comprintf("\tand_l_ri(tmpcnt,63);\n");
 		comprintf("\tmov_l_ri(zero, 0);\n");
 		comprintf("\tmov_l_ri(minus1, -1);\n");
 		switch(curi->size) {
 		 case sz_byte:
 		 	comprintf("\ttest_b_rr(data,data);\n");
 		 	comprintf("\tcmov_l_rr(zero, minus1, NATIVE_CC_MI);\n");
-		 	comprintf("\ttest_l_ri(cnt, 0x38);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshra_b_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x38);\n");
+			comprintf("\tmov_l_rr(cdata,data);\n");
+		 	comprintf("\tcmov_l_rr(cdata, zero, NATIVE_CC_NE);\n");
+		 	comprintf("\tshra_b_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_b_rr(data,cdata);\n");
 		 	break;
 		 case sz_word:
 		 	comprintf("\ttest_w_rr(data,data);\n");
 		 	comprintf("\tcmov_l_rr(zero, minus1, NATIVE_CC_MI);\n");
-		 	comprintf("\ttest_l_ri(cnt, 0x30);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshra_w_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x30);\n");
+			comprintf("\tmov_l_rr(cdata,data);\n");
+		 	comprintf("\tcmov_l_rr(cdata, zero, NATIVE_CC_NE);\n");
+		 	comprintf("\tshra_w_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_w_rr(data,cdata);\n");
 		 	break;
 		 case sz_long:
 		 	comprintf("\ttest_l_rr(data,data);\n");
 		 	comprintf("\tcmov_l_rr(zero, minus1, NATIVE_CC_MI);\n");
-		 	comprintf("\ttest_l_ri(cnt, 0x20);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshra_l_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x20);\n");
+			comprintf("\tmov_l_rr(cdata,data);\n");
+		 	comprintf("\tcmov_l_rr(cdata, zero, NATIVE_CC_NE);\n");
+		 	comprintf("\tshra_l_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_l_rr(data,cdata);\n");
 		 	break;
 		 default: assert(0);
 		}
@@ -2234,7 +2309,7 @@ gen_opcode (unsigned int opcode)
 		comprintf("\tlive_flags();\n");
 		comprintf("\tend_needflags();\n");
 		if (curi->smode!=immi)
-			comprintf("\tsetcc_for_cntzero(cnt, data, %d);\n", curi->size == sz_byte ? 1 : curi->size == sz_word ? 2 : 4);
+			comprintf("\tsetcc_for_cntzero(tmpcnt, data, %d);\n", curi->size == sz_byte ? 1 : curi->size == sz_word ? 2 : 4);
 		else
 			comprintf("\tduplicate_carry();\n");
 		comprintf("if (!(needed_flags & FLAG_CZNV)) dont_care_flags();\n");
@@ -2248,10 +2323,11 @@ gen_opcode (unsigned int opcode)
 #endif
 	mayfail;
 	if (curi->smode==Dreg) {
-	    comprintf("if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
-		"  FAIL(1);\n"
-		"  " RETURN "\n"
-		"} \n");
+	    comprintf(
+	    	"    if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
+			"        FAIL(1);\n"
+			"        " RETURN "\n"
+			"    }\n");
 	    start_brace();
 	}
 	comprintf("\tdont_care_flags();\n");
@@ -2259,37 +2335,44 @@ gen_opcode (unsigned int opcode)
 	   LSL. The handling of V is, uhm, unpleasant, so if it's needed,
 	   let the normal emulation handle it. Shoulders of giants kinda
 	   thing ;-) */
-	comprintf("if (needed_flags & FLAG_V) {\n"
-		  "  FAIL(1);\n"
-		  "  " RETURN "\n"
-		  "} \n");
+	comprintf(
+		"    if (needed_flags & FLAG_V) {\n"
+		"        FAIL(1);\n"
+		"        " RETURN "\n"
+		"    }\n");
 
-	genamode (curi->smode, "srcreg", curi->size, "cnt", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "data", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "cnt", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "data", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 
+	start_brace();
 	if (!noflags)
 		comprintf("\tstart_needflags();\n");
 	if (curi->smode!=immi) {
 		uses_cmov;
 		start_brace();
-		comprintf("\tint zero = scratchie++;\n");
-		comprintf("\tand_l_ri(cnt,63);\n");
-		comprintf("\tmov_l_ri(zero, 0);\n");
+		comprintf("\tint cdata = scratchie++;\n");
+		comprintf("\tint tmpcnt=scratchie++;\n");
+		comprintf("\tmov_l_rr(tmpcnt,cnt);\n");
+		comprintf("\tand_l_ri(tmpcnt,63);\n");
+		comprintf("\tmov_l_ri(cdata, 0);\n");
 		switch(curi->size) {
 		 case sz_byte:
-		 	comprintf("\ttest_l_ri(cnt, 0x38);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshll_b_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x38);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshll_b_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_b_rr(data, cdata);\n");
 		 	break;
 		 case sz_word:
-		 	comprintf("\ttest_l_ri(cnt, 0x30);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshll_w_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x30);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshll_w_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_w_rr(data, cdata);\n");
 		 	break;
 		 case sz_long:
-		 	comprintf("\ttest_l_ri(cnt, 0x20);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshll_l_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x20);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshll_l_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_l_rr(data, cdata);\n");
 		 	break;
 		 default: assert(0);
 		}
@@ -2308,7 +2391,7 @@ gen_opcode (unsigned int opcode)
 		comprintf("\tlive_flags();\n");
 		comprintf("\tend_needflags();\n");
 		if (curi->smode!=immi)
-			comprintf("\tsetcc_for_cntzero(cnt, data, %d);\n", curi->size == sz_byte ? 1 : curi->size == sz_word ? 2 : 4);
+			comprintf("\tsetcc_for_cntzero(tmpcnt, data, %d);\n", curi->size == sz_byte ? 1 : curi->size == sz_word ? 2 : 4);
 		else
 			comprintf("\tduplicate_carry();\n");
 		comprintf("if (!(needed_flags & FLAG_CZNV)) dont_care_flags();\n");
@@ -2322,16 +2405,17 @@ gen_opcode (unsigned int opcode)
 #endif
 	mayfail;
 	if (curi->smode==Dreg) {
-	    comprintf("if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
-		"  FAIL(1);\n"
-		"  " RETURN "\n"
-		"} \n");
+	    comprintf(
+	    	"    if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
+			"        FAIL(1);\n"
+			"        " RETURN "\n"
+			"    }\n");
 	    start_brace();
 	}
 	comprintf("\tdont_care_flags();\n");
 
-	genamode (curi->smode, "srcreg", curi->size, "cnt", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "data", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "cnt", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "data", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 
 	start_brace();
 	if (!noflags)
@@ -2339,24 +2423,29 @@ gen_opcode (unsigned int opcode)
 	if (curi->smode!=immi) {
 		uses_cmov;
 		start_brace();
-		comprintf("\tint zero = scratchie++;\n");
-		comprintf("\tand_l_ri(cnt,63);\n");
-		comprintf("\tmov_l_ri(zero, 0);\n");
+		comprintf("\tint cdata = scratchie++;\n");
+		comprintf("\tint tmpcnt=scratchie++;\n");
+		comprintf("\tmov_l_rr(tmpcnt,cnt);\n");
+		comprintf("\tand_l_ri(tmpcnt,63);\n");
+		comprintf("\tmov_l_ri(cdata, 0);\n");
 		switch(curi->size) {
 		 case sz_byte:
-		 	comprintf("\ttest_l_ri(cnt, 0x38);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshrl_b_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x38);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshrl_b_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_b_rr(data, cdata);\n");
 		 	break;
 		 case sz_word:
-		 	comprintf("\ttest_l_ri(cnt, 0x30);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshrl_w_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x30);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshrl_w_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_w_rr(data, cdata);\n");
 		 	break;
 		 case sz_long:
-		 	comprintf("\ttest_l_ri(cnt, 0x20);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshrl_l_rr(data, cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x20);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshrl_l_rr(cdata, tmpcnt);\n");
+			comprintf("\tmov_l_rr(data, cdata);\n");
 		 	break;
 		 default: assert(0);
 		}
@@ -2375,7 +2464,7 @@ gen_opcode (unsigned int opcode)
 		comprintf("\tlive_flags();\n");
 		comprintf("\tend_needflags();\n");
 		if (curi->smode!=immi)
-			comprintf("\tsetcc_for_cntzero(cnt, data, %d);\n", curi->size == sz_byte ? 1 : curi->size == sz_word ? 2 : 4);
+			comprintf("\tsetcc_for_cntzero(tmpcnt, data, %d);\n", curi->size == sz_byte ? 1 : curi->size == sz_word ? 2 : 4);
 		else
 			comprintf("\tduplicate_carry();\n");
 		comprintf("if (!(needed_flags & FLAG_CZNV)) dont_care_flags();\n");
@@ -2389,16 +2478,17 @@ gen_opcode (unsigned int opcode)
 #endif
 	mayfail;
 	if (curi->smode==Dreg) {
-		comprintf("if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
-				"  FAIL(1);\n"
-				"  " RETURN "\n"
-				"} \n");
+		comprintf(
+			"    if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
+			"        FAIL(1);\n"
+			"        " RETURN "\n"
+			"    }\n");
 		start_brace();
 	}
 	comprintf("\tdont_care_flags();\n");
 
-	genamode (curi->smode, "srcreg", curi->size, "cnt", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "data", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "cnt", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "data", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 
 	start_brace();
 	if (!noflags)
@@ -2406,24 +2496,29 @@ gen_opcode (unsigned int opcode)
 	if (curi->smode!=immi) {
 		uses_cmov;
 		start_brace();
-		comprintf("\tint zero = scratchie++;\n");
-		comprintf("\tand_l_ri(cnt,63);\n");
-		comprintf("\tmov_l_ri(zero, 0);\n");
+		comprintf("\tint cdata = scratchie++;\n");
+		comprintf("\tint tmpcnt = scratchie++;\n");
+		comprintf("\tmov_l_rr(tmpcnt,cnt);\n");
+		comprintf("\tand_l_ri(tmpcnt,63);\n");
+		comprintf("\tmov_l_ri(cdata, 0);\n");
 		switch(curi->size) {
 		 case sz_byte:
-		 	comprintf("\ttest_l_ri(cnt, 0x38);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshll_b_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x38);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshll_b_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_b_rr(data, cdata);\n");
 		 	break;
 		 case sz_word:
-		 	comprintf("\ttest_l_ri(cnt, 0x30);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshll_w_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x30);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshll_w_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_w_rr(data, cdata);\n");
 		 	break;
 		 case sz_long:
-		 	comprintf("\ttest_l_ri(cnt, 0x20);\n");
-		 	comprintf("\tcmov_l_rr(data, zero, NATIVE_CC_NE);\n");
-		 	comprintf("\tshll_l_rr(data,cnt);\n");
+		 	comprintf("\ttest_l_ri(tmpcnt, 0x20);\n");
+		 	comprintf("\tcmov_l_rr(cdata, data, NATIVE_CC_EQ);\n");
+		 	comprintf("\tshll_l_rr(cdata,tmpcnt);\n");
+			comprintf("\tmov_l_rr(data, cdata);\n");
 		 	break;
 		 default: assert(0);
 		}
@@ -2442,7 +2537,7 @@ gen_opcode (unsigned int opcode)
 		comprintf("\tlive_flags();\n");
 		comprintf("\tend_needflags();\n");
 		if (curi->smode!=immi)
-			comprintf("\tsetcc_for_cntzero(cnt, data, %d);\n", curi->size == sz_byte ? 1 : curi->size == sz_word ? 2 : 4);
+			comprintf("\tsetcc_for_cntzero(tmpcnt, data, %d);\n", curi->size == sz_byte ? 1 : curi->size == sz_word ? 2 : 4);
 		else
 			comprintf("\tduplicate_carry();\n");
 		comprintf("if (!(needed_flags & FLAG_CZNV)) dont_care_flags();\n");
@@ -2456,21 +2551,22 @@ gen_opcode (unsigned int opcode)
 #endif
 	mayfail;
 	if (curi->smode==Dreg) {
-	    comprintf("if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
-		"  FAIL(1);\n"
-		"  " RETURN "\n"
-		"} \n");
+	    comprintf(
+	    	"    if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
+			"        FAIL(1);\n"
+			"        " RETURN "\n"
+			"    }\n");
 	    start_brace();
 	}
 	comprintf("\tdont_care_flags();\n");
-	genamode (curi->smode, "srcreg", curi->size, "cnt", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "data", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "cnt", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "data", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace ();
 
 	switch(curi->size) {
-	 case sz_long: comprintf("\t rol_l_rr(data,cnt);\n"); break;
-	 case sz_word: comprintf("\t rol_w_rr(data,cnt);\n"); break;
-	 case sz_byte: comprintf("\t rol_b_rr(data,cnt);\n"); break;
+	 case sz_long: comprintf("\trol_l_rr(data,cnt);\n"); break;
+	 case sz_word: comprintf("\trol_w_rr(data,cnt);\n"); break;
+	 case sz_byte: comprintf("\trol_b_rr(data,cnt);\n"); break;
 	}
 
 	if (!noflags) {
@@ -2480,13 +2576,13 @@ gen_opcode (unsigned int opcode)
 	     */
 	    comprintf("\tif (needed_flags & FLAG_ZNV)\n");
 	    switch(curi->size) {
-	     case sz_byte: comprintf("\t  test_b_rr(data,data);\n"); break;
-	     case sz_word: comprintf("\t  test_w_rr(data,data);\n"); break;
-	     case sz_long: comprintf("\t  test_l_rr(data,data);\n"); break;
+	     case sz_byte: comprintf("\t    test_b_rr(data,data);\n"); break;
+	     case sz_word: comprintf("\t    test_w_rr(data,data);\n"); break;
+	     case sz_long: comprintf("\t    test_l_rr(data,data);\n"); break;
 	    }
-	    comprintf("\t bt_l_ri(data,0x00);\n"); /* Set C */
-	    comprintf("\t live_flags();\n");
-	    comprintf("\t end_needflags();\n");
+	    comprintf("\tbt_l_ri(data,0x00);\n"); /* Set C */
+	    comprintf("\tlive_flags();\n");
+	    comprintf("\tend_needflags();\n");
 	}
 	genastore ("data", curi->dmode, "dstreg", curi->size, "data");
 	break;
@@ -2497,21 +2593,22 @@ gen_opcode (unsigned int opcode)
 #endif
 	mayfail;
 	if (curi->smode==Dreg) {
-	    comprintf("if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
-		"  FAIL(1);\n"
-		"  " RETURN "\n"
-		"} \n");
+	    comprintf(
+	    	"    if ((uae_u32)srcreg==(uae_u32)dstreg) {\n"
+			"        FAIL(1);\n"
+			"        " RETURN "\n"
+			"    }\n");
 	    start_brace();
 	}
 	comprintf("\tdont_care_flags();\n");
-	genamode (curi->smode, "srcreg", curi->size, "cnt", 1, 0);
-	genamode (curi->dmode, "dstreg", curi->size, "data", 1, 0);
+	genamode (curi->smode, "srcreg", curi->size, "cnt", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
+	genamode (curi->dmode, "dstreg", curi->size, "data", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	start_brace ();
 
 	switch(curi->size) {
-	 case sz_long: comprintf("\t ror_l_rr(data,cnt);\n"); break;
-	 case sz_word: comprintf("\t ror_w_rr(data,cnt);\n"); break;
-	 case sz_byte: comprintf("\t ror_b_rr(data,cnt);\n"); break;
+	 case sz_long: comprintf("\tror_l_rr(data,cnt);\n"); break;
+	 case sz_word: comprintf("\tror_w_rr(data,cnt);\n"); break;
+	 case sz_byte: comprintf("\tror_b_rr(data,cnt);\n"); break;
 	}
 
 	if (!noflags) {
@@ -2521,17 +2618,17 @@ gen_opcode (unsigned int opcode)
 	     */
 	    comprintf("\tif (needed_flags & FLAG_ZNV)\n");
 	    switch(curi->size) {
-	     case sz_byte: comprintf("\t  test_b_rr(data,data);\n"); break;
-	     case sz_word: comprintf("\t  test_w_rr(data,data);\n"); break;
-	     case sz_long: comprintf("\t  test_l_rr(data,data);\n"); break;
+	     case sz_byte: comprintf("\t    test_b_rr(data,data);\n"); break;
+	     case sz_word: comprintf("\t    test_w_rr(data,data);\n"); break;
+	     case sz_long: comprintf("\t    test_l_rr(data,data);\n"); break;
 	    }
 	    switch(curi->size) {
-	     case sz_byte: comprintf("\t bt_l_ri(data,0x07);\n"); break;
-	     case sz_word: comprintf("\t bt_l_ri(data,0x0f);\n"); break;
-	     case sz_long: comprintf("\t bt_l_ri(data,0x1f);\n"); break;
+	     case sz_byte: comprintf("\tbt_l_ri(data,0x07);\n"); break;
+	     case sz_word: comprintf("\tbt_l_ri(data,0x0f);\n"); break;
+	     case sz_long: comprintf("\tbt_l_ri(data,0x1f);\n"); break;
 	    }
-	    comprintf("\t live_flags();\n");
-	    comprintf("\t end_needflags();\n");
+	    comprintf("\tlive_flags();\n");
+	    comprintf("\tend_needflags();\n");
 	}
 	genastore ("data", curi->dmode, "dstreg", curi->size, "data");
 	break;
@@ -2636,7 +2733,7 @@ gen_opcode (unsigned int opcode)
 	comprintf("\tint r2=(extra>>12)&7;\n"
 		  "\tint tmp=scratchie++;\n");
 
-	genamode (curi->dmode, "dstreg", curi->size, "dst", 1, 0);
+	genamode (curi->dmode, "dstreg", curi->size, "dst", GENA_GETV_FETCH, GENA_MOVEM_DO_INC);
 	/* The two operands are in dst and r2 */
 	comprintf("\tif (extra&0x0400) {\n" /* Need full 64 bit result */
 		  "\tint r3=(extra&7);\n"
@@ -2815,7 +2912,7 @@ gen_opcode (unsigned int opcode)
     finish_braces ();
     sync_m68k_pc ();
     if (global_mayfail)
-	comprintf("\tif (failure)  m68k_pc_offset=m68k_pc_offset_thisinst;\n");
+	comprintf("    if (failure)\n        m68k_pc_offset = m68k_pc_offset_thisinst;\n");
     return global_failure;
 }
 
@@ -3121,6 +3218,7 @@ generate_one_opcode (int rp, int noflags)
 	comprintf("\tuae_u32 dodgy=0;\n");
     }
     comprintf("\tuae_u32 m68k_pc_offset_thisinst=m68k_pc_offset;\n");
+    gen_sync_real_pc();
     comprintf("\tm68k_pc_offset+=2;\n");
 
     aborted=gen_opcode (opcode);
@@ -3145,11 +3243,11 @@ generate_one_opcode (int rp, int noflags)
 
 	name = lookuptab[i].name;
 	if (aborted) {
-	    fprintf (stblfile, "{ NULL, %u, %s }, /* %s */\n", opcode, flags, name);
+	    fprintf (stblfile, "{ NULL, 0x%04x, %s }, /* %s */\n", opcode, flags, name);
 	    com_discard();
 	} else {
 		const char *tbl = noflags ? "nf" : "ff";
-		fprintf (stblfile, "{ op_%x_%d_comp_%s, %u, %s }, /* %s */\n", opcode, postfix, tbl, opcode, flags, name);
+		fprintf (stblfile, "{ op_%x_%d_comp_%s, 0x%04x, %s }, /* %s */\n", opcode, postfix, tbl, opcode, flags, name);
 		fprintf (headerfile, "extern compop_func op_%x_%d_comp_%s;\n", opcode, postfix, tbl);
 		printf ("/* %s */\n", outopcode (name, opcode));
 		printf (RETTYPE " REGPARAM2 op_%x_%d_comp_%s(uae_u32 opcode) /* %s */\n{\n", opcode, postfix, tbl, name);
@@ -3283,6 +3381,7 @@ int main(void)
     free (table68k);
 	fclose (stblfile);
 	fclose (headerfile);
+	(void)disasm_this_inst;
     return 0;
 }
 

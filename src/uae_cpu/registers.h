@@ -61,14 +61,14 @@ extern struct regstruct
     flagtype t0;
     flagtype s;
     flagtype m;
-    flagtype x;
     flagtype stopped;
-    int intmask;
+    uint32_t intmask;
 
     uae_u32 pc;
     uae_u32 fault_pc;
     uae_u8 *pc_p;
     uae_u8 *pc_oldp;
+    uae_u32 real_pc;
 
     uae_u32 vbr,sfc,dfc;
 
@@ -102,6 +102,12 @@ extern struct regstruct
 
     /* Cache reg*/
     uae_u32 cacr,caar;
+#if defined(CPU_aarch64) && defined(USE_JIT)
+    // Host-only JIT bookkeeping; architectural CPU state above remains native.
+    uintptr mem_banks, cache_tags;
+    uae_u32 scratchregs[3];
+    uae_u32 instruction_pc, jit_exception;
+#endif
 } regs;
 
 static inline uaecptr m68k_getpc (void)

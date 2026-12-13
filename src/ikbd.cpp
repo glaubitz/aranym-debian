@@ -26,6 +26,7 @@
 #include "cpu_emulation.h"
 #include "memory-uae.h"
 #include "ikbd.h"
+#include "bootos.h"
 
 #define DEBUG 0
 #include "debug.h"
@@ -110,7 +111,7 @@ uint8 IKBD::ReadData()
 	if (inread != inwrite) {
 
 		rxdr = inbuffer[inread++];
-		D(bug("ikbd: ReadData()=0x%02x at position %d",rxdr, inread-1));
+		D(bug("ikbd: %08x: ReadData()=0x%02x at position %d", m68k_getpc(), rxdr, inread-1));
 
 		inread &= (inbufferlen-1);
 
@@ -144,7 +145,7 @@ void IKBD::WriteData(uint8 value)
 		return;
 
 	outbuffer[outwrite++] = txdr = value;
-	D(bug("ikbd: WriteData(0x%02x)",txdr));
+	D(bug("ikbd: %08x: WriteData(0x%02x)", m68k_getpc(), txdr));
 
 #if 0
 	printf("ikbd: ");
@@ -333,6 +334,18 @@ void IKBD::SendKey(uint8 scancode)
 	send(scancode);
 }
 
+void IKBD::ReleaseShiftKeys(void)
+{
+	if (!bootOs)
+		return;
+	SendKey(0x80 | 0x2a);
+	SendKey(0x80 | 0x36);
+	SendKey(0x80 | 0x1d);
+	SendKey(0x80 | 0x38);
+	if (bx_options.ikbd.altgr)
+		SendKey(0x80 | 0x4c);
+}
+
 void IKBD::SendMouseMotion(int relx, int rely, int buttons, bool slow)
 {
 	if (!mouse_enabled)
@@ -396,19 +409,21 @@ void IKBD::MergeMousePacket(int *relx, int *rely, int buttons)
 		return;
 
 	/* Check mouse packet header */
-	if ((inbuffer[mouse_inwrite]<=0xf8) && (inbuffer[mouse_inwrite]>=0xfb))
+	if ((inbuffer[mouse_inwrite]<0xf8) || (inbuffer[mouse_inwrite]>0xfb))
 		return;
 
 	/* Check if same buttons are pressed */
 	if (inbuffer[mouse_inwrite] != (0xf8 | (buttons & 3)))
 		return;
 
-	/* Check if distances are not too far */
-	distx = *relx + inbuffer[(mouse_inwrite+1) & (inbufferlen-1)];
+	/* Check if distances are not too far (deltas are signed bytes,
+	   and the stored Y delta is already negated if the axis is reversed) */
+	distx = *relx + (int8)inbuffer[(mouse_inwrite+1) & (inbufferlen-1)];
 	if (abs(distx) > MOUSE_DELTA_MAX)
 		return;
 
-	disty = *rely + inbuffer[(mouse_inwrite+2) & (inbufferlen-1)];
+	int prevy = (int8)inbuffer[(mouse_inwrite+2) & (inbufferlen-1)];
+	disty = *rely + (yaxis_reversed ? -prevy : prevy);
 	if (abs(disty) > MOUSE_DELTA_MAX)
 		return;
 
@@ -550,10 +565,6 @@ void IKBD::send(uint8 value)
 
 void IKBD::ThrowInterrupt(void)
 {
-	/* Check MFP IER */
-	if ((getMFP()->handleRead(0xfffa09) & 0x40)==0)
-		return;
-
 	/* Check ACIA interrupt on reception */
 	if ((cr & (1<<ACIA_CR_REC_INTER))==0)
 		return;
@@ -561,9 +572,11 @@ void IKBD::ThrowInterrupt(void)
 	/* set Interrupt Request */
 	sr |= (1<<ACIA_SR_INTERRUPT);
 
+	/* Check MFP IER */
+	if ((getMFP()->handleRead(0xfffa09) & 0x40)==0)
+		return;
+
 	/* signal ACIA interrupt */
 	getMFP()->setGPIPbit(0x10, 0x10);	/* Force GPIP value transition so MFP layer generates interrupt */
 	getMFP()->setGPIPbit(0x10, 0);
 }
-
-// don't remove this modeline with intended formatting for vim:ts=4:sw=4:

@@ -27,6 +27,10 @@ int in_handler = 0;
 static unsigned long x86_opcodes[256];
 #endif
 
+#ifndef MMU_SW_RW
+# define MMU_SW_RW 0x100
+#endif
+
 enum instruction_t {
 	INSTR_UNKNOWN,
 	INSTR_MOVZX8,
@@ -148,13 +152,17 @@ static inline void set_long_eflags(int i, CONTEXT_ATYPE CONTEXT_NAME) {
 	else CONTEXT_AEFLAGS &= ~0x40;
 }
 
-static
-#if DEBUG
 __attribute_noinline__
+__attribute__((__noreturn__))
+static void unknown_instruction(const uint8 *ainstr) {
+#ifdef HAVE_DISASM_X86
+	char buf[256];
+
+	x86_disasm(ainstr, buf, 1);
+	bug("%s", buf);
 #else
-inline
+	UNUSED(ainstr);
 #endif
-void unknown_instruction() {
 #ifdef USE_JIT
 	compiler_status();
 # ifdef JIT_DEBUG
@@ -525,7 +533,7 @@ static const int x86_reg_map[] = {
 			default:
 				instruction = INSTR_UNKNOWN;
 				panicbug("MOVSX - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-				unknown_instruction();
+				unknown_instruction(ainstr);
 				break;
 			}
 			break;
@@ -708,7 +716,7 @@ static const int x86_reg_map[] = {
 			default:
 				instruction = INSTR_UNKNOWN;
 				panicbug("ADD m8, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-				unknown_instruction();
+				unknown_instruction(ainstr);
 				break;
 			}
 			len += 2 + get_instr_size_add(addr_instr + 1);
@@ -749,7 +757,7 @@ static const int x86_reg_map[] = {
 			default:
 				instruction = INSTR_UNKNOWN;
 				panicbug("ADD m32, imm32 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-				unknown_instruction();
+				unknown_instruction(ainstr);
 				break;
 			}
 			len += 2 + get_instr_size_add(addr_instr + 1);
@@ -797,7 +805,7 @@ static const int x86_reg_map[] = {
 			default:
 				instruction = INSTR_UNKNOWN;
 				panicbug("ADD m8, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-				unknown_instruction();
+				unknown_instruction(ainstr);
 				break;
 			}
 			len += 2 + get_instr_size_add(addr_instr + 1);
@@ -911,14 +919,14 @@ static const int x86_reg_map[] = {
 			default:
 				instruction = INSTR_UNKNOWN;
 				panicbug("TEST m8, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-				unknown_instruction();
+				unknown_instruction(ainstr);
 				break;
 			}
 			break;
 		default:
 			instruction = INSTR_UNKNOWN;
 			panicbug("unsupported instruction: i[0-6]=%02x %02x %02x %02x %02x %02x %02x", addr_instr[0], addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-			unknown_instruction();
+			unknown_instruction(ainstr);
 			break;
 	}
 
@@ -949,6 +957,7 @@ static const int x86_reg_map[] = {
 	if (addr >= 0xff000000)
 		addr &= 0x00ffffff;
 
+	regs.mmu_ssw = ((size & 3) << 5) | (transfer_type == TYPE_STORE ? 0 : MMU_SW_RW);
 	if ((addr < 0x00f00000) || (addr > 0x00ffffff))
 		goto buserr;
 
@@ -1003,7 +1012,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWget_q */
 					panicbug("MOV r64, m32 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1017,7 +1026,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWget_q */
 					panicbug("OR r64, m64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1040,7 +1049,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWget_q */
 					panicbug("AND r64, m64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1063,7 +1072,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWget_q */
 					panicbug("XOR r64, m64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1121,7 +1130,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWget_q */
 					panicbug("ADD r64, m64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1144,7 +1153,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWget_q */
 					panicbug("SUB r64, m64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1167,7 +1176,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWget_q */
 					panicbug("CMP r64, m64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1232,7 +1241,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("MOV m32, r64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1252,7 +1261,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("ADD m64, r64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1281,7 +1290,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("SUB m64, r64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1310,7 +1319,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWget_q */
 					panicbug("CMP m64, r64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1336,7 +1345,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("XOR m64, r64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1365,7 +1374,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("OR m64, r64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1423,7 +1432,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("ADD m64, imm32 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1444,7 +1453,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("OR m64, imm32 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1465,7 +1474,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("AND m64, imm32 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1486,7 +1495,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("SUB m64, imm32 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1507,7 +1516,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("XOR m64, imm32 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1528,7 +1537,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("CMP m64, imm32 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1547,7 +1556,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("ADDL m64, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1568,7 +1577,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("ORL m64, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1589,7 +1598,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("ANDL m64, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1610,7 +1619,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("SUBL m64, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1631,7 +1640,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("ANDL m64, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1652,7 +1661,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("CMP m64, imm8 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 4)
@@ -1684,7 +1693,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("NOT m64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1705,7 +1714,7 @@ static const int x86_reg_map[] = {
 				{
 					/* TODO: needs HWput_q */
 					panicbug("NEG m64 - unsupported mode: i[1-6]=%02x %02x %02x %02x %02x %02x", addr_instr[1], addr_instr[2], addr_instr[3], addr_instr[4], addr_instr[5], addr_instr[6]);
-					unknown_instruction();
+					unknown_instruction(ainstr);
 				} else
 #endif
 				if (size == 1)
@@ -1772,7 +1781,10 @@ static __attribute_noinline__ void handle_access_fault(CONTEXT_ATYPE CONTEXT_NAM
 		 * triggered by one of the HWget_x/HWput_x calls
 		 * in the handler above
 		 */
-		D(bug("Atari bus error (%s)", (regs.mmu_fault_addr < 0x00f00000) || (regs.mmu_fault_addr > 0x00ffffff) ? "mem" : "hw"));
+		D(bug("Atari bus error %s $%08x (%s)",
+			regs.mmu_ssw & MMU_SW_RW ? "read" : "write",
+			regs.mmu_fault_addr,
+			(regs.mmu_fault_addr < 0x00f00000) || (regs.mmu_fault_addr > 0x00ffffff) ? "mem" : "hw"));
 		CONTEXT_AEIP = (uintptr)atari_bus_fault;
 		return;
 	}

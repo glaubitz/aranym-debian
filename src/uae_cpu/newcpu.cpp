@@ -47,6 +47,7 @@
 #include "fpu/fpu.h"
 #include "natfeats.h"
 #include "disasm-glue.h"
+#include "nf_objs.h"
 
 #include <cstdlib>
 
@@ -484,13 +485,72 @@ static inline void exc_make_frame(
     exc_push_word((format << 12) + (nr * 4));	/* format | vector */
     exc_push_long(currpc);
     exc_push_word(sr);
+#if 0 /* debugging helpers; activate as needed */
+	if (/* nr != 0x45  && */ /* Timer-C */
+		nr != 0x1c && /* VBL */
+		nr != 0x46)   /* ACIA */
+	{
+		memptr sp = m68k_areg(regs, 7);
+		uae_u16 sr = get_word(sp);
+		fprintf(stderr, "Exc:%02x  SP: %08x  USP: %08x  SR: %04x  PC: %08x  Format: %04x", nr, sp, regs.usp, sr, get_long(sp + 2), get_word(sp + 6));
+		if (nr >= 32 && nr < 48)
+		{
+			fprintf(stderr, "  Opcode: $%04x", sr & 0x2000 ? get_word(sp + 8) : get_word(regs.usp));
+		}
+		fprintf(stderr, "\n");
+	}
+#endif
+}
+
+
+void ex_rte(void)
+{
+	uae_u16 newsr;
+	uae_u32 newpc;
+	uae_s16 format;
+
+	for (;;)
+	{
+		newsr = get_word(m68k_areg(regs, 7));
+		m68k_areg(regs, 7) += 2;
+		newpc = get_long(m68k_areg(regs, 7));
+		m68k_areg(regs, 7) += 4;
+		format = get_word(m68k_areg(regs, 7));
+		m68k_areg(regs, 7) += 2;
+		if ((format & 0xF000) == 0x0000) break;
+		else if ((format & 0xF000) == 0x1000) { ; }
+		else if ((format & 0xF000) == 0x2000) { m68k_areg(regs, 7) += 4; break; }
+//		else if ((format & 0xF000) == 0x3000) { m68k_areg(regs, 7) += 4; break; }
+		else if ((format & 0xF000) == 0x7000) { m68k_areg(regs, 7) += 52; break; }
+		else if ((format & 0xF000) == 0x8000) { m68k_areg(regs, 7) += 50; break; }
+		else if ((format & 0xF000) == 0x9000) { m68k_areg(regs, 7) += 12; break; }
+		else if ((format & 0xF000) == 0xa000) { m68k_areg(regs, 7) += 24; break; }
+		else if ((format & 0xF000) == 0xb000) { m68k_areg(regs, 7) += 84; break; }
+		else { Exception(14,0); return; }
+		regs.sr = newsr;
+		MakeFromSR();
+	}
+#if 0 /* debugging helpers; activate as needed */
+	{
+		memptr sp = m68k_areg(regs, 7) - 8;
+		int nr = (format & 0xfff) >> 2;
+		if (/* nr != 0x45 && */ /* Timer-C */
+			nr != 0x1c && /* VBL */
+			nr != 0x46)   /* ACIA */
+			fprintf(stderr, "RTE     SP: %08x  USP: %08x  SR: %04x  PC: %08x  Format: %04x olds=%d nr=%02x -> %08x\n", sp, regs.usp, newsr, m68k_getpc(), format, regs.s, nr, newpc);
+	}
+#endif
+	regs.sr = newsr;
+	MakeFromSR();
+	m68k_setpc_rte(newpc);
+	fill_prefetch_0();
 }
 
 #ifdef EXCEPTIONS_VIA_LONGJMP
 static int building_bus_fault_stack_frame=0;
 #endif
 
-void Exception(int nr, uaecptr oldpc)
+static void exception_with_source(int nr, uaecptr oldpc, bool interrupt)
 {
     uae_u32 currpc = m68k_getpc ();
     MakeSR();
@@ -563,10 +623,10 @@ void Exception(int nr, uaecptr oldpc)
     } else if (nr == 3) {
 	exc_make_frame(2, regs.sr, last_addr_for_exception_3, nr,
 			last_fault_for_exception_3 & 0xfffffffe, 0);
-    } else if (nr ==5 || nr == 6 || nr == 7 || nr == 9) {
+    } else if (nr == 5 || nr == 6 || nr == 7 || nr == 9) {
 	/* div by zero, CHK, TRAP or TRACE */
 	exc_make_frame(2, regs.sr, currpc, nr, oldpc, 0);
-    } else if (regs.m && nr >= 24 && nr < 32) {
+    } else if (regs.m && interrupt) {
 	/* interrupts! */
 	exc_make_frame(0, regs.sr, currpc, nr, 0, 0);
 	regs.sr |= (1 << 13);
@@ -581,14 +641,24 @@ void Exception(int nr, uaecptr oldpc)
     m68k_setpc (get_long (regs.vbr + 4*nr));
     SPCFLAGS_SET( SPCFLAG_JIT_END_COMPILE );
     fill_prefetch_0 ();
-    regs.t1 = regs.t0 = regs.m = 0;
+    regs.t1 = regs.t0 = 0;
+    /* Other exceptions keep M, so a handler that changes the stacked SR.M
+       gets the MSP/ISP switch from RTE.  Only interrupts clear M; vectored
+       MFP/SCC interrupts need the same throwaway frame as autovectors. */
+    if (interrupt)
+        regs.m = 0;
     SPCFLAGS_CLEAR(SPCFLAG_TRACE | SPCFLAG_DOTRACE);
+}
+
+void Exception(int nr, uaecptr oldpc)
+{
+    exception_with_source(nr, oldpc, false);
 }
 
 static void Interrupt(int nr)
 {
     assert(nr < 8 && nr >= 0);
-    Exception(nr+24, 0);
+    exception_with_source(nr+24, 0, true);
 
     regs.intmask = nr;
     // why the hell the SPCFLAG_INT is to be set??? (joy)
@@ -598,7 +668,7 @@ static void Interrupt(int nr)
 static void SCCInterrupt(int nr)
 {
     // fprintf(stderr, "CPU: in SCCInterrupt\n");
-    Exception(nr, 0);
+    exception_with_source(nr, 0, true);
 
     regs.intmask = 5;// ex 5
 }
@@ -606,7 +676,7 @@ static void SCCInterrupt(int nr)
 static void MFPInterrupt(int nr)
 {
     // fprintf(stderr, "CPU: in MFPInterrupt\n");
-    Exception(nr, 0);
+    exception_with_source(nr, 0, true);
 
     regs.intmask = 6;
 }
@@ -620,7 +690,11 @@ int m68k_move2c (int regno, uae_u32 *regp)
 #ifdef USE_JIT
 		 set_cache_state(regs.cacr & 0x8000);
 		 if (*regp & 0x08) {	/* Just to be on the safe side */
-			flush_icache(2);
+#if defined(CPU_aarch64)
+			flush_icache(0);
+#else
+			flush_icache();
+#endif
 		 }
 #endif
 		 break;
@@ -636,7 +710,15 @@ int m68k_move2c (int regno, uae_u32 *regp)
 	 case 0x804: regs.isp = *regp; if (regs.m == 0) m68k_areg(regs, 7) = regs.isp; break;
 	 case 0x805: mmu_set_mmusr(*regp); break;
 	 case 0x806: regs.urp = *regp & MMU_ROOT_PTR_ADDR_MASK; break;
-	 case 0x807: regs.srp = *regp & MMU_ROOT_PTR_ADDR_MASK; break;
+	 case 0x807: regs.srp = *regp & MMU_ROOT_PTR_ADDR_MASK;
+		/*
+		 * assume that some different OS was loaded by some loader like loadbsd;
+		 * have to reset some things
+		 */
+#if 0 /* disabled again because it breaks FreeMint+MMU? */
+	    NFReset();
+#endif
+	    break;
 	 default:
 	    op_illg (0x4E7B);
 	    return 0;
@@ -1021,6 +1103,15 @@ void m68k_emulop(uae_u32 opcode)
 	save_regs(r);
 	if (EmulOp(opcode, &r))
 		restore_regs(r);
+}
+
+bool m68k_emulop_checked(uae_u32 opcode)
+{
+    M68kRegisters r;
+    save_regs(r);
+    const bool completed=EmulOp(opcode,&r);
+    if(completed) restore_regs(r);
+    return completed;
 }
 
 void m68k_natfeat_id(void)

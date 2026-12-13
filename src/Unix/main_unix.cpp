@@ -30,6 +30,7 @@
 #if defined _WIN32 || defined(OS_cygwin)
 # define SDL_MAIN_HANDLED
 #endif
+#define __STDC_FORMAT_MACROS 1
 
 #include "sysdeps.h"
 #include "cpu_emulation.h"
@@ -45,6 +46,12 @@
 #ifdef SDL_GUI
 #include "sdlgui.h"
 #include "dlgAlert.h"
+#endif
+#if !defined(_WIN32) || defined(__CYGWIN___)
+#include <sys/wait.h>
+#ifndef WNOHANG
+#define WNOHANG 0
+#endif
 #endif
 
 #define USE_VALGRIND 0
@@ -66,16 +73,10 @@
 #include "version_date.h"
 #include "version.h"
 
-#ifdef VERSION_DATE
-#define CVS_DATE	"git " VERSION_DATE
-#else
-#define CVS_DATE	"git"
-#endif
-
 #define str(x)		_stringify (x)
 #define _stringify(x)	#x
 
-#define VERSION_STRING	NAME_STRING " " str (VER_MAJOR) "." str (VER_MINOR) "." str (VER_MICRO) VER_STATUS 
+#define VERSION_STRING	NAME_STRING " " str (VER_MAJOR) "." str (VER_MINOR) "." str (VER_MICRO) VERSION_DATE 
 
 
 char const name_string[] = NAME_STRING;
@@ -119,7 +120,7 @@ extern "C" void gettimeofday(struct timeval *p, void *tz /*IGNORED*/)
 void real_segmentationfault(void)
 {
 	grabMouse(SDL_FALSE);
-	panicbug("Gotcha! Illegal memory access. Atari PC = $%x", (unsigned)showPC());
+	panicbug("Gotcha! Illegal memory access. Atari PC = $%x", showPC());
 #ifdef FULL_HISTORY
 	ndebug::showHistory(20, false);
 	m68k_dumpstate (stderr, NULL);
@@ -137,6 +138,67 @@ void segmentationfault(int)
 {
 	real_segmentationfault();
 }
+
+
+#if !defined(_WIN32) || defined(__CYGWIN___)
+static void child_signal(int sig)
+{
+	int status;
+	pid_t pid;
+
+	if (sig == SIGCHLD)
+	{
+		for (;;)
+		{
+			pid = waitpid((pid_t)-1, &status, WNOHANG);
+			if (pid <= 0)
+				return;
+			if (WIFEXITED(status))
+			{
+				D(bug("child %d exited with status %d", pid, WEXITSTATUS(status)));
+#ifdef WIFSTOPPED
+			} else if (WIFSTOPPED(status))
+			{
+				D(bug("child %d was stopped by signal %d", pid, WSTOPSIG(status)));
+#endif
+#ifdef WIFCONTINUED
+			} else if (WIFCONTINUED(status))
+			{
+				D(bug("child %d was continued by signal %d", pid, WSTOPSIG(status)));
+#endif
+			} else if (WIFSIGNALED(status))
+			{
+				D(bug("child %d was killed by signal %d", pid, WTERMSIG(status)));
+			}
+		}
+	}
+}
+#endif
+
+
+void install_sigchild_handler(void)
+{
+#if !defined(_WIN32) || defined(__CYGWIN___)
+	static int signal_handler_installed;
+
+	if (!signal_handler_installed)
+	{
+		struct sigaction sa;
+		sigset_t set;
+
+		memset(&sa, 0, sizeof(sa));
+		sigemptyset(&set);
+#ifdef SA_NOCLDSTOP
+		sa.sa_flags |= SA_NOCLDSTOP;
+#endif
+		sa.sa_handler = child_signal;
+		sigaction(SIGCHLD, &sa, NULL);
+
+		signal_handler_installed = 1;
+	}
+#endif
+}
+
 
 #if FIXED_ADDRESSING
 bool allocate_all_memory(uintptr fmemory, bool quiet)

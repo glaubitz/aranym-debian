@@ -34,11 +34,18 @@
 #ifndef M68K_FLAGS_H
 #define M68K_FLAGS_H
 
+#if defined(CPU_aarch64) && defined(USE_JIT)
+#include "compiler/arm64/native_flags.h"
+#else
 #ifdef OPTIMIZED_FLAGS
 
 #if (defined(CPU_i386) && defined(X86_ASSEMBLY)) || (defined(CPU_x86_64) && defined(X86_64_ASSEMBLY))
 
+#ifdef __cplusplus
 # include <cstdlib>
+#else
+# include <stdlib.h>
+#endif
 
 #ifndef SAHF_SETO_PROFITABLE
 
@@ -72,7 +79,7 @@ struct flag_struct {
 #define FLAGBIT_Z   6
 #define FLAGBIT_C   0
 #define FLAGBIT_V   11
-#define FLAGBIT_X   FLAGBIT_C /* should be in the same position as the x flag */
+#define FLAGBIT_X   0 /* must be in position 0 for duplicate_carry() to work */
 
 #define FLAGVAL_N   (1 << FLAGBIT_N)
 #define FLAGVAL_Z   (1 << FLAGBIT_Z)
@@ -255,7 +262,7 @@ extern struct flag_struct regflags __asm__ ("regflags");
 #define FLAGBIT_Z   14
 #define FLAGBIT_C   8
 #define FLAGBIT_V   0
-#define FLAGBIT_X   FLAGBIT_C /* should be in the same position as the x flag */
+#define FLAGBIT_X   0 /* must be in position 0 for duplicate_carry() to work */
 
 #define FLAGVAL_N   (1 << FLAGBIT_N)
 #define FLAGVAL_Z   (1 << FLAGBIT_Z)
@@ -1472,4 +1479,5 @@ static inline int cctrue(const int cc)
 
 #endif /* OPTIMIZED_FLAGS */
 
+#endif /* CPU_aarch64 && USE_JIT */
 #endif /* M68K_FLAGS_H */

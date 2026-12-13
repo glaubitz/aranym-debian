@@ -28,7 +28,7 @@
 #define USE_SDL_RATECONVERSION 0
 
 AudioConv::AudioConv(void)
-	: tmpBuf(NULL), srcRate(0), srcChan(0), srcOffset(0), srcSkip(0),
+	: cvt(cvtSpace.cvt), lenRatio(1.0), tmpBuf(NULL), srcRate(0), srcChan(0), srcOffset(0), srcSkip(0),
 	dstRate(0), tmpBufLen(0), volume(SDL_MIX_MAXVOLUME)
 {
 }
@@ -56,6 +56,12 @@ void AudioConv::setConversion(Uint16 src_fmt, Uint8 src_chan, int src_rate, int 
 	SDL_BuildAudioCVT(&cvt,
 		src_fmt, src_chan, dst_rate,
 		dst_fmt, dst_chan, dst_rate);
+#endif
+
+#if SDL_VERSION_ATLEAST(2, 0, 0) && USE_SDL_RATECONVERSION
+	lenRatio = audio_len_ratio(src_fmt, src_chan, src_rate, dst_fmt, dst_chan, dst_rate);
+#else
+	lenRatio = audio_len_ratio(src_fmt, src_chan, dst_rate, dst_fmt, dst_chan, dst_rate);
 #endif
 
 	srcRate = src_rate;
@@ -154,19 +160,16 @@ void AudioConv::doConversion(Uint8 *source, int *src_len, Uint8 *dest, int *dst_
 		neededBufSize = (neededBufSize * srcRate) / dstRate;
 	}
 
+	/* First convert according to freq rates in a temp buffer */
+	int dstConvertedLen = 0;
+
+	int tmpLen = (int) (*dst_len / lenRatio);
+	neededBufSize = tmpLen * cvt.len_mult;
+
 	if (tmpBufLen<neededBufSize) {
 		tmpBuf = (Uint8 *) realloc(tmpBuf, neededBufSize);
 		tmpBufLen = neededBufSize;
 		D(bug("audioconv: realloc tmpbuf, len: %d", neededBufSize));
-	}
-
-	/* First convert according to freq rates in a temp buffer */
-	int dstConvertedLen = 0;
-
-	int tmpLen = (int) (*dst_len / cvt.len_ratio);
-	neededBufSize = tmpLen * cvt.len_mult;
-	if (neededBufSize>tmpBufLen) {
-		neededBufSize = tmpBufLen;
 	}
 
 	switch(cvt.src_format & 0xff) {

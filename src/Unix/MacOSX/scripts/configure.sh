@@ -9,36 +9,37 @@ else
     echo "DEVELOPER_SDK_DIR is $DEVELOPER_SDK_DIR"
 fi
 
+# Ensure DERIVED_FILES_DIR exists to avoid initial error messages
+mkdir -p "$DERIVED_FILES_DIR"
 
 #################### CONFIGURE SYSTEM ################
 # Check if configure script has to be run
 echo "Checking configure options: $CONFIGURE_OPTIONS"
 
 # collect current configuration (CONFIGURE_OPTIONS and COMPILE_DEFS_xyz)
-OPTIONS_FILE_CUR=$BUILD_DIR/configure_options
-echo "" > "$OPTIONS_FILE_CUR"
+OPTIONS_FILE_NEW=$DERIVED_FILES_DIR/configure_options_new
+echo "" > "$OPTIONS_FILE_NEW"
 for ARCH in $ARCHS ; do
   COMPILE_DEFS=$(eval echo $(echo \$COMPILE_DEFS_$ARCH))
-  echo "$COMPILE_DEFS" >> "$OPTIONS_FILE_CUR"
+  echo "$COMPILE_DEFS" >> "$OPTIONS_FILE_NEW"
 done
-echo "$CONFIGURE_OPTIONS" >> "$OPTIONS_FILE_CUR"
-echo `ls -lT "$SOURCE_DIR/../configure.ac"` >> "$OPTIONS_FILE_CUR"
-FILE_CONTENT_CUR=`cat "$OPTIONS_FILE_CUR" 2>/dev/null`
+echo "$CONFIGURE_OPTIONS" >> "$OPTIONS_FILE_NEW"
+echo `ls -lT "$SOURCE_DIR/../configure.ac"` >> "$OPTIONS_FILE_NEW"
+FILE_CONTENT_NEW=`cat "$OPTIONS_FILE_NEW" 2>/dev/null`
 
 # collect content of previous script execution
-OPTIONS_FILE_OLD=$DERIVED_FILES_DIR/configure_options
-FILE_CONTENT_OLD=`cat "$OPTIONS_FILE_OLD" 2>/dev/null`
+OPTIONS_FILE_CUR=$DERIVED_FILES_DIR/configure_options
+FILE_CONTENT_CUR=`cat "$OPTIONS_FILE_CUR" 2>/dev/null`
 
-if [ \( -f "$OPTIONS_FILE_OLD" \) -a \( "$FILE_CONTENT_OLD" == "$FILE_CONTENT_CUR" \) ]; then
+if [ \( -f "$OPTIONS_FILE_CUR" \) -a \( "$FILE_CONTENT_CUR" == "$FILE_CONTENT_NEW" \) ]; then
   echo "Configuration still up-to-date. Skipping reconfiguration."	
-  rsync -pogt "$DERIVED_FILES_DIR/"config*.h "$BUILD_DIR/" || ( rm "$OPTIONS_FILE" ; exit 1 )
   exit 0
 fi
 
 echo "Running configure script for the following architectures $ARCHS"
 
 # generate a fresh options file
-OPTIONS_FILE="$OPTIONS_FILE_OLD"
+OPTIONS_FILE="$OPTIONS_FILE_CUR"
 echo "" > "$OPTIONS_FILE"
 
 # Check if PROJECT_DIR variable is set (Xcode 2.x)
@@ -55,7 +56,7 @@ fi
 # Make sure autoconf can be found
 ( autoconf --version ) > /dev/null 2>&1 || {
   echo "autoconf not found: appending /opt search locations to PATH (e.g. if MacPorts is used)"
-  export PATH="$PATH:/opt/local/bin:/opt/local/sbin"
+  export PATH="$PATH:/opt/local/bin:/opt/local/sbin:/opt/homebrew/bin"
 }
 
 
@@ -110,12 +111,17 @@ fi
 cd "$DERIVED_FILES_DIR"
 echo "" > "config_tmp.h"
 for ARCH in $ARCHS ; do
+  if [ "x$ARCH" = "xarm64" ]; then
+    HOSTARCH=arm
+  else
+    HOSTARCH=$ARCH
+  fi
   CPU_TYPE=$(eval echo $(echo \$CPU_TYPE_$ARCH))
   COMPILE_DEFS=$(eval echo $(echo \$COMPILE_DEFS_$ARCH))
   echo ; echo "Running configure for architecture $ARCH / $CPU_TYPE"
   echo "Current COMPILE_DEFS=$COMPILE_DEFS"
 
-  "$SOURCE_DIR/../configure" $CONFIGURE_OPTIONS --disable-dependency-tracking --disable-maintainer-mode --host=$ARCH-apple-$OSTYPE || exit 1
+  "$SOURCE_DIR/../configure" $CONFIGURE_OPTIONS --disable-dependency-tracking --disable-maintainer-mode --host=$HOSTARCH-apple-$OSTYPE || exit 1
 
   if [ "$ARCH" = "ppc" -a "$SDK_NAME" = "macosx10.3.9" ]; then
     # 10.3.9 compatibility:
@@ -168,7 +174,5 @@ echo "$CONFIGURE_OPTIONS" >> "$OPTIONS_FILE"
 # Remember configure.ac timestamp
 echo `ls -lT "$SOURCE_DIR/../configure.ac"` >> "$OPTIONS_FILE"
 
-echo "Configuration generated:"
-cp config*.h "$BUILD_DIR/" || exit 1
-
+echo "Configuration generated"
 exit 0

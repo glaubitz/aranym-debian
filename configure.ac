@@ -7,9 +7,9 @@ m4_define(ARANYM_VERSION, m4_esyscmd([sed -n -e 's/#define.*VER_MAJOR.*\([0-9][0
 s/#define.*VER_MINOR.*\([0-9][0.9]*\).*$/\1./p
 s/#define.*VER_MICRO.*\([0-9][0-9]*\).*$/\1/p' src/include/version.h | tr -d '\n']))
 
-AC_INIT(aranym, ARANYM_VERSION, [aranym@googlegroups.com],,[https://github.com/aranym/aranym])
-AC_PREREQ(2.52)
-AC_CONFIG_HEADER(config.h)
+AC_INIT([aranym],[ARANYM_VERSION],[aranym@googlegroups.com],[],[https://github.com/aranym/aranym])
+AC_PREREQ([2.59])
+AC_CONFIG_HEADERS([config.h])
 AC_CONFIG_MACRO_DIR([m4])
 AC_CONFIG_AUX_DIR([.])
 AC_CONFIG_SRCDIR([src/hostscreen.cpp])
@@ -32,27 +32,50 @@ dnl Silent rules
 # to make
 m4_ifdef([AM_SILENT_RULES],[AM_SILENT_RULES([yes])])
 
+AC_ARG_ENABLE(old-glibc,     [AS_HELP_STRING([--enable-old-glibc],[enable support for old glibc (default=no)])], [enable_old_glibc=$enableval], [enable_old_glibc=no])
+
+if test $enable_old_glibc = yes; then
+AC_DEFINE([ENABLE_OLD_GLIBC], 1, [Define to support old glibc version glibc])
+fi
+
+AC_MSG_CHECKING(whether we are using glibc)
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <stdlib.h>
+#ifndef __GLIBC__
+no
+#endif]],[[]])], result=yes, result=no)
+AC_MSG_RESULT([$result])
+
+if test $result = yes -a $enable_old_glibc = yes; then
+AC_DEFINE([HAVE_GLIBC], 1, [Define if using glibc])
+dnl append that also to confdefs.h
+echo "#include \"${srcdir}/src/include/linux/libcwrap.h\"" >> confdefs.h
+fi
+
 AH_TOP([
 #ifndef __ARANYM_CONFIG_H__
 #define __ARANYM_CONFIG_H__
 
-#if defined(__linux__) && !defined(__ANDROID__)
+#undef HAVE_GLIBC
+#undef ENABLE_OLD_GLIBC
+#if defined(HAVE_GLIBC) && defined(ENABLE_OLD_GLIBC)
 #include "linux/libcwrap.h"
 #endif
 
 #ifndef _FORTIFY_SOURCE
+# if defined __OPTIMIZE__ && __OPTIMIZE__ > 0
 #  define _FORTIFY_SOURCE 2
+# endif
 #endif
 
 ])
 
 dnl Options.
-AC_ARG_ENABLE(nat-debug,     [AC_HELP_STRING([--enable-nat-debug], [enable native debugger support (default=yes)])], [WANT_NATDEBUG=$enableval], [WANT_NATDEBUG=yes])
+AC_ARG_ENABLE(nat-debug,     [AS_HELP_STRING([--enable-nat-debug],[enable native debugger support (default=yes)])], [WANT_NATDEBUG=$enableval], [WANT_NATDEBUG=yes])
 
-AC_ARG_ENABLE(full-debug,    [AC_HELP_STRING([--enable-full-debug], [enable full debug outputs (default=no)])], [WANT_FULLDEBUG=$enableval], [WANT_FULLDEBUG=no])
+AC_ARG_ENABLE(full-debug,    [AS_HELP_STRING([--enable-full-debug],[enable full debug outputs (default=no)])], [WANT_FULLDEBUG=$enableval], [WANT_FULLDEBUG=no])
 
 AC_ARG_ENABLE(debug,
-[AC_HELP_STRING([--enable-debug=which], [specify wether to use internal debugger (default=no)])],
+[AS_HELP_STRING([--enable-debug=which],[specify wether to use internal debugger (default=no)])],
 [ case "$enableval" in
     default | yes | uae | ndebug)  USE_DEBUGGER=yes;;
          no)  USE_DEBUGGER="no";;
@@ -62,14 +85,14 @@ AC_ARG_ENABLE(debug,
 [USE_DEBUGGER=no
 ])
 
-AC_ARG_ENABLE(fullhistory,     [AC_HELP_STRING([--enable-fullhistory], [enable full history for debugger (default=no)])], [WANT_HISTORY=$enableval], [WANT_HISTORY=no])
+AC_ARG_ENABLE(fullhistory,     [AS_HELP_STRING([--enable-fullhistory],[enable full history for debugger (default=no)])], [WANT_HISTORY=$enableval], [WANT_HISTORY=no])
 
-AC_ARG_ENABLE(flightrecorder,  [AC_HELP_STRING([--enable-flightrecorder], [enable CPU flight recorder (default=no)])], [WANT_FLIGHTRECORDER=$enableval], [WANT_FLIGHTRECORDER=no])
+AC_ARG_ENABLE(flightrecorder,  [AS_HELP_STRING([--enable-flightrecorder],[enable CPU flight recorder (default=no)])], [WANT_FLIGHTRECORDER=$enableval], [WANT_FLIGHTRECORDER=no])
 
-AC_ARG_ENABLE(fullmmu,         [AC_HELP_STRING([--enable-fullmmu], [enable full 68040 MMU (default=no)])], [WANT_MMU=$enableval], [WANT_MMU=no])
+AC_ARG_ENABLE(fullmmu,         [AS_HELP_STRING([--enable-fullmmu],[enable full 68040 MMU (default=no)])], [WANT_MMU=$enableval], [WANT_MMU=no])
 
 AC_ARG_ENABLE(atc,
-[AC_HELP_STRING([--enable-atc=ATC], [select type of ATC for MMU (default=full)])],
+[AS_HELP_STRING([--enable-atc=ATC],[select type of ATC for MMU (default=full)])],
 [ case "$enableval" in
         full)  ATC_TYPE="full";;
        small)  ATC_type="small";;
@@ -78,26 +101,26 @@ AC_ARG_ENABLE(atc,
   esac
 ], [ATC_TYPE=full])
 
-AC_ARG_ENABLE(realstop,        [AC_HELP_STRING([--enable-realstop], [enable real STOP instruction (default=yes)])], [WANT_REALSTOP=$enableval], [WANT_REALSTOP=yes])
+AC_ARG_ENABLE(realstop,        [AS_HELP_STRING([--enable-realstop],[enable real STOP instruction (default=yes)])], [WANT_REALSTOP=$enableval], [WANT_REALSTOP=yes])
 
-AC_ARG_ENABLE(dsp,             [AC_HELP_STRING([--enable-dsp], [enable DSP 56001 (default=yes)])], [WANT_DSP=$enableval], [WANT_DSP=yes])
+AC_ARG_ENABLE(dsp,             [AS_HELP_STRING([--enable-dsp],[enable DSP 56001 (default=yes)])], [WANT_DSP=$enableval], [WANT_DSP=yes])
 
-AC_ARG_ENABLE(dsp-disasm,      [AC_HELP_STRING([--enable-dsp-disasm], [enable DSP 56001 disassembler (default=no)])], [WANT_DSP_DISASM=$enableval], [WANT_DSP_DISASM=no])
+AC_ARG_ENABLE(dsp-disasm,      [AS_HELP_STRING([--enable-dsp-disasm],[enable DSP 56001 disassembler (default=no)])], [WANT_DSP_DISASM=$enableval], [WANT_DSP_DISASM=no])
 
-AC_ARG_ENABLE(protect2k,       [AC_HELP_STRING([--enable-protect2k], [enable first 2kB of RAM Super protection (default=yes)])], [WANT_PROTECT2K=$enableval], [WANT_PROTECT2K=yes])
+AC_ARG_ENABLE(protect2k,       [AS_HELP_STRING([--enable-protect2k],[enable first 2kB of RAM Super protection (default=yes)])], [WANT_PROTECT2K=$enableval], [WANT_PROTECT2K=yes])
 
-AC_ARG_ENABLE(fixedfastram,    [AC_HELP_STRING([--enable-fixedfastram=X], [use fixed size FastRAM of X MB (default=no)])], [WANT_FIXEDFASTRAM=$enableval], [WANT_FIXEDFASTRAM=no])
+AC_ARG_ENABLE(fixedfastram,    [AS_HELP_STRING([--enable-fixedfastram=X],[use fixed size FastRAM of X MB (default=no)])], [WANT_FIXEDFASTRAM=$enableval], [WANT_FIXEDFASTRAM=no])
 
-AC_ARG_ENABLE(fixedvideoram,   [AC_HELP_STRING([--enable-fixedvideoram], [use fixed start of VideoRAM (default=no)])], [WANT_FIXEDVIDEORAM=$enableval], [WANT_FIXEDVIDEORAM=no])
+AC_ARG_ENABLE(fixedvideoram,   [AS_HELP_STRING([--enable-fixedvideoram],[use fixed start of VideoRAM (default=no)])], [WANT_FIXEDVIDEORAM=$enableval], [WANT_FIXEDVIDEORAM=no])
 
-AC_ARG_ENABLE(blitmemmove,     [AC_HELP_STRING([--enable-blitmemmove], [enable Blitter memmove rout (default=no)])], [WANT_BLITMEMMOVE=$enableval], [WANT_BLITMEMMOVE=no])
+AC_ARG_ENABLE(blitmemmove,     [AS_HELP_STRING([--enable-blitmemmove],[enable Blitter memmove rout (default=no)])], [WANT_BLITMEMMOVE=$enableval], [WANT_BLITMEMMOVE=no])
 
-AC_ARG_ENABLE(blitsdlblit,     [AC_HELP_STRING([--enable-blitsdlblit], [enable SDL blitting routine EXPERIMENTAL UNSUPPORTED BUGGY (default=no)])], [WANT_BLITSDLBLIT=$enableval], [WANT_BLITSDLBLIT=no])
+AC_ARG_ENABLE(blitsdlblit,     [AS_HELP_STRING([--enable-blitsdlblit],[enable SDL blitting routine EXPERIMENTAL UNSUPPORTED BUGGY (default=no)])], [WANT_BLITSDLBLIT=$enableval], [WANT_BLITSDLBLIT=no])
 
-AC_ARG_ENABLE(hostfs,          [AC_HELP_STRING([--enable-hostfs], [enable hostfs support (default=yes)])], [WANT_HOSTFS=$enableval], [WANT_HOSTFS=yes])
+AC_ARG_ENABLE(hostfs,          [AS_HELP_STRING([--enable-hostfs],[enable hostfs support (default=yes)])], [WANT_HOSTFS=$enableval], [WANT_HOSTFS=yes])
 
 AC_ARG_ENABLE(ctrlkey,
-[AC_HELP_STRING([--enable-ctrlkey=WHICH], [specify which key to use for control key emulation (default=both)])],
+[AS_HELP_STRING([--enable-ctrlkey=WHICH],[specify which key to use for control key emulation (default=both)])],
 [ case "$enableval" in
     dnl default is both
     ctrl)	    CONTROL_KEY="ctrl";;
@@ -109,45 +132,49 @@ AC_ARG_ENABLE(ctrlkey,
 [ CONTROL_KEY="both"
 ])
 
-AC_ARG_ENABLE(gui,             [AC_HELP_STRING([--enable-gui], [enable GUI (default=yes)])], [WANT_SDLGUI=$enableval], [WANT_SDLGUI=yes])
+AC_ARG_ENABLE(gui,             [AS_HELP_STRING([--enable-gui],[enable GUI (default=yes)])], [WANT_SDLGUI=$enableval], [WANT_SDLGUI=yes])
 
-AC_ARG_ENABLE(opengl,          [AC_HELP_STRING([--enable-opengl], [enable OpenGL (default=yes)])], [WANT_OPENGL=$enableval], [WANT_OPENGL=yes])
+AC_ARG_ENABLE(opengl,          [AS_HELP_STRING([--enable-opengl],[enable OpenGL (default=yes)])], [WANT_OPENGL=$enableval], [WANT_OPENGL=yes])
 
-AC_ARG_WITH(mesa-headers,      [AC_HELP_STRING([--with-mesa-headers], [Path to Mesa header files])], [WITH_MESAINC=$withval], [WITH_MESAINC=no])
+AC_ARG_WITH(mesa-headers,      [AS_HELP_STRING([--with-mesa-headers],[Path to Mesa header files])], [WITH_MESAINC=$withval], [WITH_MESAINC=no])
 
-AC_ARG_ENABLE(nfpci,           [AC_HELP_STRING([--enable-nfpci], [enable NatFeat PCI (default=no)])], [WANT_NFPCI=$enableval], [WANT_NFPCI=no])
+AC_ARG_ENABLE(nfpci,           [AS_HELP_STRING([--enable-nfpci],[enable NatFeat PCI (default=no)])], [WANT_NFPCI=$enableval], [WANT_NFPCI=no])
 
-AC_ARG_ENABLE(usbhost,         [AC_HELP_STRING([--enable-usbhost], [enable NatFeat USB (default=no)])], [WANT_USBHOST=$enableval], [WANT_USBHOST=no])
+AC_ARG_ENABLE(usbhost,         [AS_HELP_STRING([--enable-usbhost],[enable NatFeat USB (default=no)])], [WANT_USBHOST=$enableval], [WANT_USBHOST=no])
 
-AC_ARG_ENABLE(nfosmesa,        [AC_HELP_STRING([--enable-nfosmesa], [enable NatFeat OSMesa (default=no)])], [WANT_NFOSMESA=$enableval], [WANT_NFOSMESA=no])
+AC_ARG_ENABLE(nfosmesa,        [AS_HELP_STRING([--enable-nfosmesa],[enable NatFeat OSMesa (default=no)])], [WANT_NFOSMESA=$enableval], [WANT_NFOSMESA=no])
 
-AC_ARG_ENABLE(nfjpeg,          [AC_HELP_STRING([--enable-nfjpeg], [enable NatFeat JPEG (default=yes)])], [WANT_NFJPEG=$enableval], [WANT_NFJPEG=yes])
+AC_ARG_ENABLE(nfjpeg,          [AS_HELP_STRING([--enable-nfjpeg],[enable NatFeat JPEG (default=yes)])], [WANT_NFJPEG=$enableval], [WANT_NFJPEG=yes])
 
-AC_ARG_ENABLE(nfclipbrd,       [AC_HELP_STRING([--enable-nfclipbrd], [enable NatFeat Clipboard (default=yes)])], [WANT_NFCLIPBRD=$enableval], [WANT_NFCLIPBRD=yes])
+AC_ARG_ENABLE(nfclipbrd,       [AS_HELP_STRING([--enable-nfclipbrd],[enable NatFeat Clipboard (default=yes)])], [WANT_NFCLIPBRD=$enableval], [WANT_NFCLIPBRD=yes])
 
-AC_ARG_ENABLE(nfvdi,           [AC_HELP_STRING([--enable-nfvdi], [enable NatFeat VDI (default=yes)])], [WANT_NFVDI=$enableval], [WANT_NFVDI=yes])
+AC_ARG_ENABLE(nfvdi,           [AS_HELP_STRING([--enable-nfvdi],[enable NatFeat VDI (default=yes)])], [WANT_NFVDI=$enableval], [WANT_NFVDI=yes])
 
-AC_ARG_ENABLE(scsi,            [AC_HELP_STRING([--enable-nfscsi], [enable NatFeat SCSI (default=yes)])], [WANT_NFSCSI=$enableval], [WANT_NFSCSI=yes])
+AC_ARG_ENABLE(nfscsi,          [AS_HELP_STRING([--enable-nfscsi],[enable NatFeat SCSI (default=yes)])], [WANT_NFSCSI=$enableval], [WANT_NFSCSI=yes])
 
-AC_ARG_ENABLE(nfexec,          [AC_HELP_STRING([--enable-nfexec], [enable NatFeat host file execution (default=yes)])], [WANT_NFEXEC=$enableval], [WANT_NFEXEC=yes])
+AC_ARG_ENABLE(nfexec,          [AS_HELP_STRING([--enable-nfexec],[enable NatFeat host file execution (default=yes)])], [WANT_NFEXEC=$enableval], [WANT_NFEXEC=yes])
 
-AC_ARG_ENABLE(ata-cdrom,       [AC_HELP_STRING([--enable-ata-cdrom], [enable ATA CD-ROM emulation (default=yes)])], [WANT_CDROM=$enableval], [WANT_CDROM=yes])
+AC_ARG_ENABLE(nfconfig,        [AS_HELP_STRING([--enable-nfconfig],[enable NatFeat config support (default=yes)])], [WANT_NFCONFIG=$enableval], [WANT_NFCONFIG=yes])
 
-AC_ARG_ENABLE(epslimiter,      [AC_HELP_STRING([--enable-epslimiter], [enable Exception per second limiter (default=no)])], [WANT_EPSLIMITER=$enableval], [WANT_EPSLIMITER=no])
+AC_ARG_ENABLE(ata-cdrom,       [AS_HELP_STRING([--enable-ata-cdrom],[enable ATA CD-ROM emulation (default=yes)])], [WANT_CDROM=$enableval], [WANT_CDROM=yes])
 
-AC_ARG_ENABLE(lilo,            [AC_HELP_STRING([--enable-lilo], [enable Linux-m68k loader (default=no)])], WANT_LILO="$enableval", WANT_LILO="no")
+AC_ARG_ENABLE(epslimiter,      [AS_HELP_STRING([--enable-epslimiter],[enable Exception per second limiter (default=no)])], [WANT_EPSLIMITER=$enableval], [WANT_EPSLIMITER=no])
 
-AC_ARG_ENABLE(rtctimer,        [AC_HELP_STRING([--enable-rtctimer], [enable Linux /dev/rtc as source timer (default=yes)])], WANT_RTCTIMER="$enableval", WANT_RTCTIMER="yes")
+AC_ARG_ENABLE(lilo,            [AS_HELP_STRING([--enable-lilo],[enable Linux-m68k loader (default=no)])], WANT_LILO="$enableval", WANT_LILO="no")
 
-AC_ARG_ENABLE(parallelx86,     [AC_HELP_STRING([--enable-parallelx86], [enable Linux X86 hw access for parallel port (default=no)])], [WANT_PARALLELX86=$enableval], [WANT_PARALLELX86=no])
+AC_ARG_ENABLE(netbsd,          [AS_HELP_STRING([--enable-netbsd],[enable NetBSD-m68k loader (default=no)])], WANT_NETBSD="$enableval", WANT_NETBSD="no")
 
-AC_ARG_ENABLE(parport,         [AC_HELP_STRING([--enable-parport], [enable Linux /dev/parport access for parallel port (default=yes)])], [WANT_PARALLELPARPORT=$enableval], [WANT_PARALLELPARPORT=yes])
+AC_ARG_ENABLE(rtctimer,        [AS_HELP_STRING([--enable-rtctimer],[enable Linux /dev/rtc as source timer (default=yes)])], WANT_RTCTIMER="$enableval", WANT_RTCTIMER="yes")
 
-AC_ARG_ENABLE(serialport,      [AC_HELP_STRING([--enable-serialport], [enable Unix /dev/ttySn serial port support (default=yes)])], [WANT_UNIXSERIALPORT=$enableval], [WANT_UNIXSERIALPORT=yes])
+AC_ARG_ENABLE(parallelx86,     [AS_HELP_STRING([--enable-parallelx86],[enable Linux X86 hw access for parallel port (default=no)])], [WANT_PARALLELX86=$enableval], [WANT_PARALLELX86=no])
 
-AC_ARG_WITH(fink,              [AC_HELP_STRING([--with-fink], [Use Fink suite to build Aranym on MacOSX (default=no)])], [WITH_FINK=$withval], [WITH_FINK=no])
+AC_ARG_ENABLE(parport,         [AS_HELP_STRING([--enable-parport],[enable Linux /dev/parport access for parallel port (default=yes)])], [WANT_PARALLELPARPORT=$enableval], [WANT_PARALLELPARPORT=yes])
 
-AC_ARG_WITH(classicconfig,     [AC_HELP_STRING([--with-classicconfig], [Use Classic config names on MacOSX (default=no)])], [WITH_CLASSIC_CONFIG=$withval], [WITH_CLASSIC_CONFIG=no])
+AC_ARG_ENABLE(serialport,      [AS_HELP_STRING([--enable-serialport],[enable Unix /dev/ttySn serial port support (default=yes)])], [WANT_UNIXSERIALPORT=$enableval], [WANT_UNIXSERIALPORT=yes])
+
+AC_ARG_WITH(fink,              [AS_HELP_STRING([--with-fink],[Use Fink suite to build Aranym on MacOSX (default=no)])], [WITH_FINK=$withval], [WITH_FINK=no])
+
+AC_ARG_WITH(classicconfig,     [AS_HELP_STRING([--with-classicconfig],[Use Classic config names on MacOSX (default=no)])], [WITH_CLASSIC_CONFIG=$withval], [WITH_CLASSIC_CONFIG=no])
 
 dnl FPU emulation core.
 if [[ "x$WANT_MMU" = "xyes" ]]; then
@@ -156,7 +183,7 @@ else
     SUGGESTED_AUTO_FPE_CORE_TEST_ORDER="ieee uae"
 fi
 AC_ARG_ENABLE(fpe,
-[AC_HELP_STRING([--enable-fpe=FPE], [specify which fpu emulator to use (default=auto)])],
+[AS_HELP_STRING([--enable-fpe=FPE],[specify which fpu emulator to use (default=auto)])],
 [ case "$enableval" in
     dnl default is always ieee, if architecture has this fp format
     auto)	FPE_CORE_TEST_ORDER=$SUGGESTED_AUTO_FPE_CORE_TEST_ORDER;;
@@ -172,7 +199,7 @@ AC_ARG_ENABLE(fpe,
 
 dnl Addressing modes.
 AC_ARG_ENABLE(addressing,
-[AC_HELP_STRING([--enable-addressing=AM], [specify the addressing mode to use (default=fastest)])],
+[AS_HELP_STRING([--enable-addressing=AM],[specify the addressing mode to use (default=fastest)])],
 [ case "$enableval" in
     direct)	ADDRESSING_TEST_ORDER="direct";;
     normal)	ADDRESSING_TEST_ORDER="normal";;
@@ -184,7 +211,7 @@ AC_ARG_ENABLE(addressing,
 ])
 
 AC_ARG_ENABLE(addr-check,
-[AC_HELP_STRING([--enable-addr-check=AM], [specify the memory check to use (default=page)])],
+[AS_HELP_STRING([--enable-addr-check=AM],[specify the memory check to use (default=page)])],
 [ case "$enableval" in
     no)		MEMORY_CHECK="no";;
     full)	MEMORY_CHECK="full";;
@@ -199,22 +226,26 @@ AC_ARG_ENABLE(addr-check,
 ])
 
 dnl Experimental hacks around spcflags handling.
-AC_ARG_ENABLE(spcflags-excl, [AC_HELP_STRING([--enable-spcflags-excl], [enable exclusive spcflags handling (default=no)])], [WANT_SPCFLAGS_EXCL=$enableval], [WANT_SPCFLAGS_EXCL=no])
+AC_ARG_ENABLE(spcflags-excl, [AS_HELP_STRING([--enable-spcflags-excl],[enable exclusive spcflags handling (default=no)])], [WANT_SPCFLAGS_EXCL=$enableval], [WANT_SPCFLAGS_EXCL=no])
 
 dnl JIT compiler options.
-AC_ARG_ENABLE(jit-compiler, [AC_HELP_STRING([--enable-jit-compiler], [enable JIT compiler (default=no)])], [WANT_JIT=$enableval], [WANT_JIT=no])
-AC_ARG_ENABLE(jit2, [AC_HELP_STRING([--enable-jit2], [enable JIT (v2) compiler (experimental/ARM only) (default=no)])], [WANT_JIT2=$enableval], [WANT_JIT2=no])
+AC_ARG_ENABLE(jit-compiler, [AS_HELP_STRING([--enable-jit-compiler],[enable JIT compiler (default=no)])], [WANT_JIT=$enableval], [WANT_JIT=no])
+AC_ARG_ENABLE(jit2, [AS_HELP_STRING([--enable-jit2],[enable JIT (v2) compiler (experimental/ARM only) (default=no)])], [WANT_JIT2=$enableval], [WANT_JIT2=no])
 
 AC_ARG_ENABLE(jit-fpu,
-[AC_HELP_STRING([--enable-jit-fpu], [enable JIT compiler for FPU instructions (default=no)])], [WANT_JIT_FPU=$enableval], [WANT_JIT_FPU=no])
+[AS_HELP_STRING([--enable-jit-fpu],[enable JIT compiler for FPU instructions (default=no)])], [WANT_JIT_FPU=$enableval], [WANT_JIT_FPU=no])
 
-AC_ARG_ENABLE(jit-debug,       [AC_HELP_STRING([--enable-jit-debug], [activate native code disassemblers (default=no)])], [WANT_JIT_DEBUG=$enableval], [WANT_JIT_DEBUG=no])
+AC_ARG_ENABLE(arm64-jit,
+ [AS_HELP_STRING([--enable-arm64-jit],[enable the AArch64 JIT compiler (default=yes on AArch64 with --enable-jit-compiler)])],
+ [WANT_ARM64_JIT=$enableval], [WANT_ARM64_JIT=auto])
 
-AC_ARG_ENABLE(ethernet,        [AC_HELP_STRING([--enable-ethernet], [enable ethernet card emulation (default=yes)])], [WANT_ETHERNET=$enableval], [WANT_ETHERNET=yes])
+AC_ARG_ENABLE(jit-debug,       [AS_HELP_STRING([--enable-jit-debug],[activate native code disassemblers (default=no)])], [WANT_JIT_DEBUG=$enableval], [WANT_JIT_DEBUG=no])
 
-AC_ARG_ENABLE(bpf-ethernet,    [AC_HELP_STRING([--enable-bpf-ethernet], [enable ethernet card emulation using BPF (default=no)])], [WANT_BFP_ETHERNET=$enableval], [WANT_BFP_ETHERNET=no])
+AC_ARG_ENABLE(ethernet,        [AS_HELP_STRING([--enable-ethernet],[enable ethernet card emulation (default=yes)])], [WANT_ETHERNET=$enableval], [WANT_ETHERNET=yes])
 
-AC_ARG_ENABLE(cxx-exceptions,  [AC_HELP_STRING([--enable-cxx-exceptions], [enable the use of C++ try/catch instead of setjmp/longjmp (default=yes)])], [WANT_CXX_EXCEPTIONS=$enableval], [WANT_CXX_EXCEPTIONS=yes])
+AC_ARG_ENABLE(bpf-ethernet,    [AS_HELP_STRING([--enable-bpf-ethernet],[enable ethernet card emulation using BPF (default=no)])], [WANT_BFP_ETHERNET=$enableval], [WANT_BFP_ETHERNET=no])
+
+AC_ARG_ENABLE(cxx-exceptions,  [AS_HELP_STRING([--enable-cxx-exceptions],[enable the use of C++ try/catch instead of setjmp/longjmp (default=yes)])], [WANT_CXX_EXCEPTIONS=$enableval], [WANT_CXX_EXCEPTIONS=yes])
 
 dnl Host OS type (host is build if not cross-compiling).
 ANDROID_OS=no
@@ -290,6 +321,7 @@ dnl Target CPU type.
 ARCHFLAGS=
 HAVE_I386=false
 HAVE_ARM=false
+HAVE_AARCH64=false
 HAVE_SPARC=false
 HAVE_POWERPC=false
 HAVE_X86_64=false
@@ -324,6 +356,10 @@ case "$host_cpu" in
 	fi
 	;;
   sparc* ) CPU_TYPE=sparc HAVE_SPARC=true;;
+  dnl 64-bit ARM (Apple Silicon reports arm64): generic C code, or the
+  dnl JIT with --enable-arm64-jit; must come before arm*, which is the
+  dnl 32-bit ARM with its own JIT
+  aarch64* | arm64* ) CPU_TYPE=aarch64 HAVE_AARCH64=true;;
   arm* ) CPU_TYPE=arm HAVE_ARM=true
          CFLAGS="$CFLAGS -ffast-math"
          CXXFLAGS="$CXXFLAGS -ffast-math"          
@@ -348,6 +384,20 @@ AM_CONDITIONAL([CPU_TYPE_sparc], test "$CPU_TYPE" = "sparc")
 AM_CONDITIONAL([CPU_TYPE_arm], test "$CPU_TYPE" = "arm")
 AM_CONDITIONAL([CPU_TYPE_powerpc], test "$CPU_TYPE" = "powerpc")
 AM_CONDITIONAL([CPU_TYPE_unknown], test "$CPU_TYPE" = "unknown")
+if test "$WANT_ARM64_JIT" = auto; then
+  if $HAVE_AARCH64 && test "$WANT_JIT" = yes; then
+    WANT_ARM64_JIT=yes
+  else
+    WANT_ARM64_JIT=no
+  fi
+fi
+AM_CONDITIONAL([ARM64_JIT], test "$WANT_ARM64_JIT" = yes && $HAVE_AARCH64)
+if test "$WANT_ARM64_JIT" = yes; then
+  if ! $HAVE_AARCH64 || test "$WANT_JIT" != yes; then
+    AC_MSG_ERROR([--enable-arm64-jit requires an AArch64 target and --enable-jit-compiler])
+  fi
+  WANT_CXX_EXCEPTIONS=no
+fi
 if test "$CPU_TYPE" = "unknown"; then
   CPU_TYPE=`echo $host_cpu | sed -e 's/-/_/g'`
 fi
@@ -367,13 +417,13 @@ AC_PROG_MAKE_SET
 AC_PROG_INSTALL
 AC_PROG_MKDIR_P
 AC_PROG_RANLIB
+AM_PROG_AR
 AC_PATH_PROG(PERL, perl)
 AC_CHECK_TOOLS(WINDRES, [windres], :)
 PKG_PROG_PKG_CONFIG
 m4_ifndef([PKG_CHECK_MODULES], [AC_DEFUN([PKG_CHECK_MODULES], [true])])
 
 dnl Checks for header files.
-AC_HEADER_STDC
 AC_HEADER_DIRENT
 AC_CHECK_HEADERS(unistd.h fcntl.h sys/mman.h mach/mach.h sys/ioctl.h)
 AC_CHECK_HEADERS(getopt.h)
@@ -405,8 +455,8 @@ AC_TYPE_OFF_T
 AC_CHECK_TYPE(loff_t, off_t)
 AC_TYPE_SIZE_T
 AC_CHECK_TYPE(ssize_t, size_t)
-AC_TYPE_SIGNAL
-AC_HEADER_TIME
+AC_CHECK_HEADERS_ONCE([time.h sys/time.h])
+
 AC_STRUCT_TM
 AC_SYS_LARGEFILE
 gl_TM_GMTOFF
@@ -425,20 +475,19 @@ AC_CHECK_FUNCS(vm_allocate vm_deallocate vm_protect sbrk)
 AC_CHECK_FUNCS(strchr memcpy bcopy)
 AC_CHECK_FUNCS(usleep gettimeofday)
 AC_CHECK_FUNCS(fseeko fsync futimes futimens link readlink symlink lstat truncate pathconf)
-AC_CHECK_FUNCS(canonicalize_file_name realpath)
+AC_CHECK_FUNCS(canonicalize_file_name realpath pipe fork)
 
 AC_CACHE_CHECK([whether sigsetjmp is supported],
   ac_cv_have_sigsetjmp, [
-  AC_TRY_LINK([
+  AC_LINK_IFELSE([AC_LANG_PROGRAM([[
     #include <signal.h>
     #include <setjmp.h>
-  ], [
+  ]], [[
     sigjmp_buf b;
     sigsetjmp(b, 1);
     siglongjmp(b, 1);
-  ],
-  ac_cv_have_sigsetjmp=yes, ac_cv_have_sigsetjmp=no
-  )
+  ]])],[ac_cv_have_sigsetjmp=yes],[ac_cv_have_sigsetjmp=no
+  ])
 ])
 if test "$ac_cv_have_sigsetjmp" = "yes"; then
   AC_DEFINE([HAVE_SIGSETJMP], 1)
@@ -506,7 +555,9 @@ case "$host_os" in
 		ARANYM_CHECK_FRAMEWORK(CoreFoundation, [#include <CoreFoundation/CoreFoundation.h>])
 		ARANYM_CHECK_FRAMEWORK(IOKit, [#include <IOKit/IOKitLib.h>])
 		ARANYM_CHECK_FRAMEWORK(Security, [#include <Security/Security.h>])
-		        
+		dnl and link them (only the Xcode project did so far)
+		LIBS="$LIBS $AppKit_LIBS $CoreFoundation_LIBS $IOKit_LIBS $Security_LIBS"
+
         dnl We (Mac OS X target) don't want to use PKG_CONFIG even if it exists (e.g. in /opt)
         PKG_CONFIG=""
         
@@ -527,7 +578,7 @@ esac
 dnl Check that the host supports TUN/TAP devices
 AC_CACHE_CHECK([whether TUN/TAP is supported],
   ac_cv_tun_tap_support, [
-  AC_TRY_COMPILE([
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
     #if defined(HAVE_LINUX_IF_H) && defined(HAVE_LINUX_IF_TUN_H)
     #ifdef HAVE_SYS_SOCKET_H
     #include <sys/socket.h>
@@ -539,27 +590,26 @@ AC_CACHE_CHECK([whether TUN/TAP is supported],
     #include <net/if.h>
     #include <net/if_tun.h>
     #endif
-  ], [
+    #include <string.h>
+  ]], [[
     struct ifreq ifr;
     memset(&ifr, 0, sizeof(ifr));
     ifr.ifr_flags = IFF_TAP | IFF_NO_PI;
-  ],
-  ac_cv_tun_tap_support=yes, ac_cv_tun_tap_support=no
-  )
+  ]])],[ac_cv_tun_tap_support=yes],[ac_cv_tun_tap_support=no
+  ])
 ])
 
 dnl Check that the host supports BPF devices
 AC_CACHE_CHECK([whether BPF is supported],
   ac_cv_bpf_support, [
-  AC_TRY_COMPILE([
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
     #if defined(HAVE_NET_BPF_H)
     #include <net/bpf.h>
     #endif
-  ], [
+  ]], [[
     struct bpf_program filter;
-  ],
-  ac_cv_bpf_support=yes, ac_cv_bpf_support=no
-  )
+  ]])],[ac_cv_bpf_support=yes],[ac_cv_bpf_support=no
+  ])
 ])
 
   
@@ -583,29 +633,23 @@ if [[ "x$have_mach_vm" = "xyes" ]]; then
 AC_CACHE_CHECK([whether vm_protect works],
   ac_cv_vm_protect_works, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
+  AC_LANG([C++])
   ac_cv_vm_protect_works=yes
   dnl First the tests that should segfault
   for test_def in NONE_READ NONE_WRITE READ_WRITE; do
-    AC_TRY_RUN([
+    AC_RUN_IFELSE([AC_LANG_SOURCE([[
       #define CONFIGURE_TEST_VM_MAP
       #define TEST_VM_PROT_$test_def
 	  $OSdarwinReq
       #include "$srcdir/src/Unix/vm_alloc.cpp"
-    ], ac_cv_vm_protect_works=no, rm -f core,
-    dnl When cross-compiling, do not assume anything
-    ac_cv_vm_protect_works="guessing no"
-    )
+    ]])],[ac_cv_vm_protect_works=no],[rm -f core],[dnl When cross-compiling])
   done
-  AC_TRY_RUN([
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
     #define CONFIGURE_TEST_VM_MAP
     #define TEST_VM_PROT_RDWR_WRITE
     $OSdarwinReq
     #include "$srcdir/src/Unix/vm_alloc.cpp"
-  ], , ac_cv_vm_protect_works=no,
-  dnl When cross-compiling, do not assume anything
-  ac_cv_vm_protect_works="guessing no"
-  )
+  ]])],[],[ac_cv_vm_protect_works=no],[dnl When cross-compiling])
   AC_LANG_RESTORE
   ]
 )
@@ -641,16 +685,13 @@ dnl Check if we have a working anonymous mmap()
 AC_CACHE_CHECK([whether mmap supports MAP_ANON],
   ac_cv_mmap_anon, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_RUN([
+  AC_LANG([C++])
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
     #define HAVE_MMAP_ANON
     #define CONFIGURE_TEST_VM_MAP
     #define TEST_VM_MMAP_ANON
     #include "$srcdir/src/Unix/vm_alloc.cpp"
-  ], ac_cv_mmap_anon=yes, ac_cv_mmap_anon=no,
-  dnl When cross-compiling, do not assume anything.
-  ac_cv_mmap_anon="guessing no"
-  )
+  ]])],[ac_cv_mmap_anon=yes],[ac_cv_mmap_anon=no],[dnl When cross-compiling])
   AC_LANG_RESTORE
   ]
 )
@@ -660,16 +701,13 @@ AC_TRANSLATE_DEFINE(HAVE_MMAP_ANON, $ac_cv_mmap_anon,
 AC_CACHE_CHECK([whether mmap supports MAP_ANONYMOUS],
   ac_cv_mmap_anonymous, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_RUN([
+  AC_LANG([C++])
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
     #define HAVE_MMAP_ANONYMOUS
     #define CONFIGURE_TEST_VM_MAP
     #define TEST_VM_MMAP_ANON
     #include "$srcdir/src/Unix/vm_alloc.cpp"
-  ], ac_cv_mmap_anonymous=yes, ac_cv_mmap_anonymous=no,
-  dnl When cross-compiling, do not assume anything.
-  ac_cv_mmap_anonymous="guessing no"
-  )
+  ]])],[ac_cv_mmap_anonymous=yes],[ac_cv_mmap_anonymous=no],[dnl When cross-compiling])
   AC_LANG_RESTORE
   ]
 )
@@ -679,27 +717,21 @@ AC_TRANSLATE_DEFINE(HAVE_MMAP_ANONYMOUS, $ac_cv_mmap_anonymous,
 AC_CACHE_CHECK([whether mprotect works],
   ac_cv_mprotect_works, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
+  AC_LANG([C++])
   ac_cv_mprotect_works=yes
   dnl First the tests that should segfault
   for test_def in NONE_READ NONE_WRITE READ_WRITE; do
-    AC_TRY_RUN([
+    AC_RUN_IFELSE([AC_LANG_SOURCE([[
       #define CONFIGURE_TEST_VM_MAP
       #define TEST_VM_PROT_$test_def
       #include "$srcdir/src/Unix/vm_alloc.cpp"
-    ], ac_cv_mprotect_works=no, rm -f core,
-    dnl When cross-compiling, do not assume anything
-    ac_cv_mprotect_works="guessing no"
-    )
+    ]])],[ac_cv_mprotect_works=no],[rm -f core],[dnl When cross-compiling])
   done
-  AC_TRY_RUN([
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
     #define CONFIGURE_TEST_VM_MAP
     #define TEST_VM_PROT_RDWR_WRITE
     #include "$srcdir/src/Unix/vm_alloc.cpp"
-  ], , ac_cv_mprotect_works=no,
-  dnl When cross-compiling, do not assume anything
-  ac_cv_mprotect_works="guessing no"
-  )
+  ]])],[],[ac_cv_mprotect_works=no],[dnl When cross-compiling])
   AC_LANG_RESTORE
   ]
 )
@@ -728,8 +760,8 @@ dnl Check signal handlers need to be reinstalled
 AC_CACHE_CHECK([whether signal handlers need to be reinstalled],
   ac_cv_signal_need_reinstall, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_RUN([
+  AC_LANG([C++])
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
     #include <stdlib.h>
     #ifdef HAVE_UNISTD_H
     #include <unistd.h>
@@ -741,10 +773,7 @@ AC_CACHE_CHECK([whether signal handlers need to be reinstalled],
       signal(SIGUSR1, sigusr1_handler); raise(SIGUSR1); raise(SIGUSR1);
       exit(handled_signal == 2);
     }
-  ], ac_cv_signal_need_reinstall=yes, ac_cv_signal_need_reinstall=no,
-  dnl When cross-compiling, do not assume anything.
-  ac_cv_signal_need_reinstall="guessing yes"
-  )
+  ]])],[ac_cv_signal_need_reinstall=yes],[ac_cv_signal_need_reinstall=no],[dnl When cross-compiling])
   AC_LANG_RESTORE
   ]
 )
@@ -755,8 +784,8 @@ dnl Check if sigaction handlers need to be reinstalled
 AC_CACHE_CHECK([whether sigaction handlers need to be reinstalled],
   ac_cv_sigaction_need_reinstall, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_RUN([
+  AC_LANG([C++])
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
     #include <stdlib.h>
     #ifdef HAVE_UNISTD_H
     #include <unistd.h>
@@ -775,10 +804,7 @@ AC_CACHE_CHECK([whether sigaction handlers need to be reinstalled],
       mysignal(SIGUSR1, sigusr1_handler); raise(SIGUSR1); raise(SIGUSR1);
       exit(handled_signal == 2);
     }
-  ], ac_cv_sigaction_need_reinstall=yes, ac_cv_sigaction_need_reinstall=no,
-  dnl When cross-compiling, do not assume anything.
-  ac_cv_sigaction_need_reinstall="guessing yes"
-  )
+  ]])],[ac_cv_sigaction_need_reinstall=yes],[ac_cv_sigaction_need_reinstall=no],[dnl When cross-compiling])
   AC_LANG_RESTORE
   ]
 )
@@ -789,18 +815,16 @@ dnl Check if we have vasprintf (_GNU_SOURCE)
 AC_CACHE_CHECK([for vasprintf],
   ac_cv_have_vasprintf, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_COMPILE([
+  AC_LANG([C++])
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
     #define _GNU_SOURCE
     #include <stdarg.h>
     #include <stdio.h>
-  ], [
+  ]], [[
     va_list a;
     vasprintf(NULL, NULL, a);
-  ],
-  [ac_cv_have_vasprintf=yes],
-  [ac_cv_have_vasprintf=no]
-  )
+  ]])],[ac_cv_have_vasprintf=yes],[ac_cv_have_vasprintf=no
+  ])
   AC_LANG_RESTORE
   ]
 )
@@ -813,17 +837,15 @@ fi
 AC_CACHE_CHECK([for sighandler_t],
   ac_cv_have_sighandler_t, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_COMPILE([
+  AC_LANG([C++])
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
     #define _GNU_SOURCE
     #include <signal.h>
     #include <stdio.h>
-  ], [
+  ]], [[
     signal(0, (sighandler_t)NULL);
-  ],
-  [ac_cv_have_sighandler_t=yes],
-  [ac_cv_have_sighandler_t=no]
-  )
+  ]])],[ac_cv_have_sighandler_t=yes],[ac_cv_have_sighandler_t=no
+  ])
   AC_LANG_RESTORE
   ]
 )
@@ -834,17 +856,15 @@ dnl Check if we have getopt_long
 AC_CACHE_CHECK([for getopt_long],
   ac_cv_have_getopt_long, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_COMPILE([
+  AC_LANG([C++])
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
     #define _GNU_SOURCE
     #include <unistd.h>
     #include <getopt.h>
-  ], [
+  ]], [[
     getopt_long(0, NULL, NULL, NULL, NULL);
-  ],
-  [ac_cv_have_getopt_long=yes],
-  [ac_cv_have_getopt_long=no]
-  )
+  ]])],[ac_cv_have_getopt_long=yes],[ac_cv_have_getopt_long=no
+  ])
   AC_LANG_RESTORE
   ]
 )
@@ -857,17 +877,15 @@ dnl Check if we have __builtin_bswap16/32
 AC_CACHE_CHECK([for __builtin_bswap16],
   ac_cv_have___builtin_bswap16, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_COMPILE([
+  AC_LANG([C++])
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
     #include <stdarg.h>
     #include <stdio.h>
     unsigned short v;
-  ], [
+  ]], [[
     v = __builtin_bswap16(v);
-  ],
-  [ac_cv_have___builtin_bswap16=yes],
-  [ac_cv_have___builtin_bswap16=no]
-  )
+  ]])],[ac_cv_have___builtin_bswap16=yes],[ac_cv_have___builtin_bswap16=no
+  ])
   AC_LANG_RESTORE
   ]
 )
@@ -876,17 +894,15 @@ AC_TRANSLATE_DEFINE(HAVE___BUILTIN_BSWAP16, $ac_cv_have___builtin_bswap16,
 AC_CACHE_CHECK([for __builtin_bswap32],
   ac_cv_have___builtin_bswap32, [
   AC_LANG_SAVE
-  AC_LANG_CPLUSPLUS
-  AC_TRY_COMPILE([
+  AC_LANG([C++])
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
     #include <stdarg.h>
     #include <stdio.h>
     unsigned int v;
-  ], [
+  ]], [[
     v = __builtin_bswap32(v);
-  ],
-  [ac_cv_have___builtin_bswap32=yes],
-  [ac_cv_have___builtin_bswap32=no]
-  )
+  ]])],[ac_cv_have___builtin_bswap32=yes],[ac_cv_have___builtin_bswap32=no
+  ])
   AC_LANG_RESTORE
   ]
 )
@@ -909,7 +925,13 @@ case $CONTROL_KEY in
 		;;
 esac
 
-if [[ "x$WANT_JIT" = "xyes" ]]; then
+if test "$WANT_ARM64_JIT" = yes; then
+  dnl The AArch64 JIT accesses memory through ARAnyM's checked helpers,
+  dnl hardware registers included; it does not decode generated memory
+  dnl instructions in a signal handler.
+  WANT_EXSIGSEGV=no
+  MEMORY_CHECK=full
+elif [[ "x$WANT_JIT" = "xyes" ]]; then
   WANT_EXSIGSEGV=yes
   MEMORY_CHECK=sseg
 fi
@@ -1249,7 +1271,7 @@ for am in $ADDRESSING_TEST_ORDER; do
       DEFINES="$DEFINES -DFIXED_ADDRESSING -DFMEMORY=0x51000000"
       break
     fi
-    if test "$OS_TYPE" = "darwin" && ( $HAVE_I386 || $HAVE_X86_64 ); then
+    if test "$OS_TYPE" = "darwin" && ( $HAVE_I386 || $HAVE_X86_64 || $HAVE_ARM ); then
       ADDRESSING_MODE="fixed (0x51000000)"
       DEFINES="$DEFINES -DFIXED_ADDRESSING -DFMEMORY=0x51000000"
       break
@@ -1309,8 +1331,8 @@ if [[ "x$GCC" = "xyes" -a "x$FPE_CORE" = "xx86" ]]; then
   CXXFLAGS="$CXXFLAGS -fno-merge-constants"
   AC_CACHE_CHECK([whether GCC supports constants merging], ac_cv_gcc_constants_merging, [
     AC_LANG_SAVE
-    AC_LANG_CPLUSPLUS
-    AC_TRY_COMPILE([],[],[ac_cv_gcc_constants_merging=yes],[ac_cv_gcc_constants_merging=no])
+    AC_LANG([C++])
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[]], [[]])],[ac_cv_gcc_constants_merging=yes],[ac_cv_gcc_constants_merging=no])
     AC_LANG_RESTORE
   ])
   if [[ "x$ac_cv_gcc_constants_merging" != "xyes" ]]; then
@@ -1351,13 +1373,14 @@ elif test "$GCC" = yes && $HAVE_X86_64; then
 	CXXFLAGS="$CXXFLAGS -mno-red-zone"
 	  AC_CACHE_CHECK([whether GCC supports -mno-red-zone], ac_cv_gcc_no_red_zone, [
 	    AC_LANG_SAVE
-	    AC_LANG_CPLUSPLUS
-	    AC_TRY_COMPILE([],[],[ac_cv_gcc_no_red_zone=yes],[ac_cv_gcc_no_red_zone=no])
+	    AC_LANG([C++])
+	    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[]], [[]])],[ac_cv_gcc_no_red_zone=yes],[ac_cv_gcc_no_red_zone=no])
 	    AC_LANG_RESTORE
 	  ])
 	  CXXFLAGS="$SAVED_CXXFLAGS"
 	  if [[ "x$ac_cv_gcc_no_red_zone" = "xyes" ]]; then
 	     AC_DEFINE([HAVE_CFLAG_NO_REDZONE], 1)
+             CFLAGS_NOREDZONE=-mno-red-zone
 	  fi
   fi
 elif test "$GCC" = yes && $HAVE_SPARC; then
@@ -1383,15 +1406,25 @@ elif test "$GCC" = yes && $HAVE_SPARC; then
     esac
     ;;
   esac
+elif test "$GCC" = yes && $HAVE_AARCH64 && test "$WANT_ARM64_JIT" = yes; then
+  ASM_OPTIMIZATIONS="AArch64 JIT"
+  DEFINES="$DEFINES -DCPU_AARCH64 -DARANYM_ARM64"
+  CAN_JIT=yes
+  GENCOMP_ARCH=arm64
 elif test "$GCC" = yes && $HAVE_ARM; then
   dnl ARM CPU
   if [[ "x$HAVE_GAS" = "xyes" ]]; then
     case "$host_cpu" in
-	armv6*|armv7*|armv8*|armv9*)
+	armv6*)
            ASM_OPTIMIZATIONS="ARM/V6 architecture w optimized flags"
-	   DEFINES="$DEFINES -DARMV6_ASSEMBLY -DARM_ASSEMBLY -DOPTIMIZED_FLAGS"
-           CFLAGS="$CFLAGS -march=armv6"
-           CXXFLAGS="$CXXFLAGS -march=armv6"
+	       DEFINES="$DEFINES -DARMV6_ASSEMBLY -DARM_ASSEMBLY -DOPTIMIZED_FLAGS"
+	       ARM_CFLAGS="-march=armv6";
+           CFLAGS="$CFLAGS $ARM_CFLAGS"
+           CXXFLAGS="$CXXFLAGS $ARM_CFLAGS"
+	   ;;
+	armv7*|armv8*|armv9*)
+           ASM_OPTIMIZATIONS="ARM/V7+ architecture w optimized flags"
+	   DEFINES="$DEFINES -DARM_ASSEMBLY -DOPTIMIZED_FLAGS"
 	   ;;
 	*)
 	   dnl Hack until we find a better way
@@ -1399,6 +1432,10 @@ elif test "$GCC" = yes && $HAVE_ARM; then
                 *-androideabi)
                         ASM_OPTIMIZATIONS="ARM/V6 architecture w optimized flags"
                         DEFINES="$DEFINES -DARMV6_ASSEMBLY -DARM_ASSEMBLY -DOPTIMIZED_FLAGS"
+                        ;;
+                *darwin*)
+                        ASM_OPTIMIZATIONS="Apple Silicon $host_os"
+                        DEFINES="$DEFINES -DARMV6_ASSEMBLY -DARM_ASSEMBLY"
                         ;;
                 *)
                         ASM_OPTIMIZATIONS="ARM/generic w optimized flags"
@@ -1411,6 +1448,7 @@ elif test "$GCC" = yes && $HAVE_ARM; then
     CAN_JIT=yes
   fi
 fi
+AC_SUBST([CFLAGS_NOREDZONE])
 
 dnl Check for JIT Version 2
 if [[ "x$WANT_JIT2" = "xyes" ]]; then
@@ -1441,13 +1479,45 @@ if [[ "x$WANT_JIT" = "xyes" -a "x$CAN_JIT" = "xyes" ]]; then
   fi
 
   if [[ "x$WANT_JIT_FPU" = "xyes" ]]; then
-    DEFINES="$DEFINES -DUSE_JIT_FPU=1"
+    if test "$WANT_ARM64_JIT" = yes; then
+      DEFINES="$DEFINES -DARANYM_ARM_FPU_JIT=1"
+    else
+      DEFINES="$DEFINES -DUSE_JIT_FPU=1"
+    fi
   fi
-  if test "$OS_TYPE" != darwin && $HAVE_X86_64; then
+  if test "$OS_TYPE" = cygwin && $HAVE_X86_64; then
+     # The JIT addresses its data with 32-bit displacements, so the
+     # executable must be loaded low (Cygwin's default is above 4 GB)
+     # and must not be relocated elsewhere by ASLR
+     AC_MSG_CHECKING([how to link at a low image base])
+     SAVED_LDFLAGS="$LDFLAGS"
+     LDFLAGS="$SAVED_LDFLAGS -Wl,--image-base=0x10000000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va"
+     AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([--image-base --disable-dynamicbase])], [
+       # older binutils have no --disable-dynamicbase (and no ASLR by default)
+       LDFLAGS="$SAVED_LDFLAGS -Wl,--image-base=0x10000000"
+       AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([--image-base])], [
+         LDFLAGS="$SAVED_LDFLAGS"
+         AC_MSG_RESULT([unknown])
+         AC_MSG_WARN([cannot force the image base; the JIT may not work])
+       ])
+     ])
+  elif test "$OS_TYPE" != darwin && $HAVE_X86_64; then
      # Force text address; needed at least on ArchLinux
      # where it is otherwise set to a high memory address
      # which is not in the range for the JIT addressing scheme
-     LDFLAGS="$LDFLAGS -Wl,-Ttext-segment=0x10000000"
+     AC_MSG_CHECKING([how to link at a low text address])
+     SAVED_LDFLAGS="$LDFLAGS"
+     LDFLAGS="$SAVED_LDFLAGS -Wl,-Ttext-segment=0x10000000"
+     AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([-Ttext-segment])], [
+       # LLVM lld has no -Ttext-segment; it sets the address of a non-PIE
+       # executable with --image-base
+       LDFLAGS="$SAVED_LDFLAGS -no-pie -Wl,--image-base=0x10000000"
+       AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([-no-pie --image-base])], [
+         LDFLAGS="$SAVED_LDFLAGS"
+         AC_MSG_RESULT([unknown])
+         AC_MSG_WARN([cannot force the text address; the JIT may not work])
+       ])
+     ])
   fi
 else
   WANT_JIT=no
@@ -1458,6 +1528,7 @@ else
 fi
 AM_CONDITIONAL([USE_JIT], test "$WANT_JIT" = "yes")
 AM_CONDITIONAL([USE_JIT_FPU], test "$WANT_JIT_FPU" = "yes")
+AM_CONDITIONAL([ARM_FPU_JIT], test "$WANT_JIT_FPU" = "yes" && test "$WANT_ARM64_JIT" = yes)
 AM_CONDITIONAL([USE_JIT2], test "$WANT_JIT2" = "yes")
 
 
@@ -1486,10 +1557,10 @@ for fpe in $FPE_CORE_TEST_ORDER; do
       dnl Math functions required by C99 standard, but probably not
       dnl implemented everywhere. In that case, we fall back to the
       dnl regular variant for doubles.
-      AC_CHECK_FUNCS(logl log10l expl powl exp2l pow2l exp10l pow10l fabsl sqrtl log1pl expm1l exp2 pow2)
+      AC_CHECK_FUNCS(logl log10l expl powl exp2l pow2l exp10l pow10l fabsl sqrtl log1pl expm1l exp2 pow2 exp10 pow10)
       AC_CHECK_FUNCS(sinl cosl tanl sinhl coshl tanhl)
       AC_CHECK_FUNCS(asinl acosl atanl asinhl acoshl atanhl)
-      AC_CHECK_FUNCS(floorl ceill truncl roundl)
+      AC_CHECK_FUNCS(floorl ceill truncl roundl rintl)
       case $CPU_TYPE in
         alpha)
           dnl Maybe -mieee-with-inexact
@@ -1563,11 +1634,11 @@ AH_TEMPLATE([DISASM_USE_OPCODES],[Define if using the opcodes library for disass
 AH_TEMPLATE([DISASM_USE_BUILTIN],[Define if using the builtin disassembler])
 
 AC_ARG_WITH(opcodes,
-[AC_HELP_STRING(--with-opcodes=DIR, [specify the directory where the opcodes library is located])],
+[AS_HELP_STRING([--with-opcodes=DIR],[specify the directory where the opcodes library is located])],
 with_opcodes=$withval, with_opcodes=)
 
 AC_ARG_ENABLE(disasm,
-[AC_HELP_STRING(--enable-disasm=builtin|opcodes, [Specify which library to use for disassembly @<:@none@:>@])],
+[AS_HELP_STRING([--enable-disasm=builtin|opcodes],[Specify which library to use for disassembly @<:@none@:>@])],
 enable_disasm=$enableval,
 enable_disasm=no; enable_disasm_defaulted=yes)
 case "$enable_disasm" in
@@ -1669,24 +1740,27 @@ dnl UAE CPU sources for all architectures.
 CPUSRCS="$CPUSRCS $JITSRCS"
 GENCPUSRCS="$GENCPUSRCS cpudefs.cpp cpustbl.cpp cpufunctbl.cpp $GENJITSRCS"
 
+if [[ "x$GCC" = "xyes" ]]; then
+  WFLAGS="-Wextra -Wall -Wundef"
+  # The following are for plain C only:
+  CFLAGS="$CFLAGS -Wmissing-prototypes -Wstrict-prototypes"
+else
+  WFLAGS=""
+fi
+
 dnl Remove the "-g" option if set for GCC.
 if [[ "x$GCC" = "xyes" ]]; then
   if test "$ac_test_CFLAGS" != set; then
-    CFLAGS=`echo $CFLAGS | sed -e 's/-g\b//g'`
+    CFLAGS=`echo " "$CFLAGS" " | sed -e 's/ -g / /g' -e 's/ -g / /g' -e 's/^ //' -e 's/ $//'`
   fi
   if test "$ac_test_CXXFLAGS" != set; then
-    CXXFLAGS=`echo $CXXFLAGS | sed -e 's/-g\b//g'`
+    CXXFLAGS=`echo " "$CXXFLAGS" " | sed -e 's/ -g / /g' -e 's/ -g / /g' -e 's/^ //' -e 's/ $//'`
   fi
 fi
 if [[ "x$WANT_NATDEBUG" = "xyes" ]]; then
   DBGSP="-g"
-  WFLAGS=""
-  if [[ "x$GCC" = "xyes" ]]; then
-    WFLAGS="$WFLAGS -W -Wall -Wundef"
-  fi
 else
   DBGSP=""
-  WFLAGS=""
 fi
 
 if [[ "x$WANT_FULLDEBUG" = "xyes" ]]; then
@@ -1707,52 +1781,75 @@ if [[ "x$GCC" = "xyes" ]]; then
   fi
 fi
 
-dnl Or if we have -Ofast
-if [[ "x$HAVE_OFAST" = "xyes" ]]; then
-  CFLAGS="`echo $CFLAGS | sed -e 's/-g//g'` -Ofast"
-  CXXFLAGS="`echo $CXXFLAGS | sed -e 's/-g//g'` -Ofast"
-  CXXFLAGS="-LANG:std $CXXFLAGS"
-  LDFLAGS="$LDFLAGS -ipa"
-fi
-
 dnl Check for SDL and/or SDL2
 m4_define(use_sdl2_default, yes)
 m4_case(use_sdl2_default, yes,
-[AC_ARG_ENABLE(sdl2,    [AC_HELP_STRING([--disable-sdl2], [disable use of SDL2 even if available (default=no)])], , [enable_sdl2=auto])],
-[AC_ARG_ENABLE(sdl2,    [AC_HELP_STRING([--enable-sdl2], [use SDL2 if available (default=no)])], , [enable_sdl2=no])])
+[AC_ARG_ENABLE(sdl2,    [AS_HELP_STRING([--disable-sdl2],[disable use of SDL2 even if available (default=no)])], , [enable_sdl2=auto])],
+[AC_ARG_ENABLE(sdl2,    [AS_HELP_STRING([--enable-sdl2],[use SDL2 if available (default=no)])], , [enable_sdl2=no])])
+AC_ARG_ENABLE(static-sdl, [AS_HELP_STRING([--enable-static-sdl], [use static version of SDL (default=no)])], [sdl_static=$enableval], [sdl_static=no])
 
 SDL_CFLAGS=
 SDL_LIBS=
 no_sdl=yes
 no_sdl2=yes
-if test "$OS_TYPE" == darwin -a "$WITH_FINK" = no; then
-	ARANYM_CHECK_FRAMEWORK(SDL, [])
-	if test "$have_framework_SDL" = yes ; then
-		ARANYM_CHECK_FRAMEWORK_LOCATION(SDL)
-        	sdl_version="`defaults read $SDL_LOCATION/Resources/Info.plist CFBundleShortVersionString`"
-		# SDL 1.2.15 has still 1.2.14 in the Info.plist file
-		if test "$sdl_version" = "1.2.14"; then
-			if test `defaults read $SDL_LOCATION/Resources/Info.plist BuildMachineOSBuild` = "12F2518"; then
-				sdl_version=1.2.15
-			fi
-		fi
-        	no_sdl=no
-	fi
+if test "$OS_TYPE" = darwin -a "$WITH_FINK" = no; then
+    ARANYM_CHECK_FRAMEWORK(SDL, [])
+    if test "$have_framework_SDL" = yes ; then
+        ARANYM_CHECK_FRAMEWORK_LOCATION(SDL)
+        sdl_version="`defaults read $SDL_LOCATION/Resources/Info.plist CFBundleShortVersionString`"
+        # SDL 1.2.15 has still 1.2.14 in the Info.plist file
+        if test "$sdl_version" = "1.2.14"; then
+            if test `defaults read $SDL_LOCATION/Resources/Info.plist BuildMachineOSBuild` = "12F2518"; then
+                sdl_version=1.2.15
+            fi
+        fi
+        no_sdl=no
+    fi
     if test "$enable_sdl2" != no; then
-		ARANYM_CHECK_FRAMEWORK(SDL2, [])
-		if test "$have_framework_SDL2" = yes ; then
-			ARANYM_CHECK_FRAMEWORK_LOCATION(SDL2)
+        ARANYM_CHECK_FRAMEWORK(SDL2, [])
+        if test "$have_framework_SDL2" = yes ; then
+            ARANYM_CHECK_FRAMEWORK_LOCATION(SDL2)
             sdl2_version="`defaults read $SDL2_LOCATION/Resources/Info.plist CFBundleShortVersionString`"
             no_sdl2=no
-		fi
-	fi
+        fi
+    fi
 else
-	dnl Try macro from sdl.m4 and sdl2.m4
-	AM_PATH_SDL(1.2.12)
-	if test "$enable_sdl2" != no; then
-		AM_PATH_SDL2(2.0.3)
-	fi
+    if test "$sdl_static" = yes; then
+        if test "$enable_sdl2" != no && test -d "$srcdir/SDL2"; then
+            no_sdl2=no
+            SDL2_CFLAGS='-I$(top_srcdir)/SDL2/include'
+            SDL_STATIC_LIB='$(top_builddir)/SDL2/build/.libs/libSDL2.a'
+            SDL2_LIBS='$(SDL_STATIC_LIB)'
+            sdl_version=`sed -n -e 's/#define.*SDL_MAJOR_VERSION[^0-9]*\([0-9][0-9]*\).*$/\1./p
+s/#define.*SDL_MINOR_VERSION[^0-9]*\([0-9][0-9]*\).*$/\1./p
+s/#define.*SDL_PATCHLEVEL[^0-9]*\([0-9][0-9]*\).*$/\1/p' "$srcdir/SDL2/include/SDL_version.h" | tr -d '\n'`
+            sdl_static=SDL2
+        else
+            sdl_static=no
+        fi
+        if test "$enable_sdl2" = no && test -d "$srcdir/SDL1"; then
+            no_sdl=no
+            SDL_CFLAGS='-I$(top_srcdir)/SDL1/include'
+            SDL_STATIC_LIB='$(top_builddir)/SDL1/build/.libs/libSDL.a'
+            SDL_LIBS='$(SDL_STATIC_LIB) -lX11 -lXext -lXrandr -lpulse-simple -lpulse'
+            sdl_version=`sed -n -e 's/#define.*SDL_MAJOR_VERSION[^0-9]*\([0-9][0-9]*\).*$/\1./p
+s/#define.*SDL_MINOR_VERSION[^0-9]*\([0-9][0-9]*\).*$/\1./p
+s/#define.*SDL_PATCHLEVEL[^0-9]*\([0-9][0-9]*\).*$/\1/p' "$srcdir/SDL1/include/SDL_version.h" | tr -d '\n'`
+            sdl_static=SDL1
+        else
+            sdl_static=no
+        fi
+    fi
+    if test "$sdl_static" = no; then
+        dnl Try macro from sdl.m4 and sdl2.m4
+        AM_PATH_SDL(1.2.12)
+        if test "$enable_sdl2" != no; then
+            AM_PATH_SDL2(2.0.3)
+        fi
+    fi
 fi
+AC_SUBST([SDL_STATIC_LIB])
+AM_CONDITIONAL([SDL_STATIC], test "$sdl_static" != no)
 if test "$no_sdl" = yes -a "$no_sdl2" = yes; then
 	AC_MSG_ERROR([*** neither SDL nor SDL2 found! ***])
 else
@@ -1787,10 +1884,12 @@ else
 		sdl_version="$sdl2_version"
 	fi
 fi
+SDL_LIBS="$SDL_LIBS -lpthread"
+
 AM_CONDITIONAL([ENABLE_SDL2], test "$enable_sdl2" = yes)
 #
 # SDL2 on macOS needs 10.6 or above
-if test "$enable_sdl2" = yes -a "$OS_TYPE" == darwin; then
+if test "$enable_sdl2" = yes -a "$OS_TYPE" = darwin; then
 	export MACOSX_DEPLOYMENT_TARGET=10.6
 fi
 
@@ -1817,12 +1916,14 @@ fi
 if test "$have_framework_SDL2_image" = yes ; then
 	ARANYM_CHECK_FRAMEWORK_LOCATION(SDL2_image)
 	SDL_CFLAGS="$SDL_CFLAGS -I$SDL2_image_LOCATION/Headers"
+	SDL_LIBS="$SDL_LIBS -framework SDL2_image"
 	BUNDLE_FRAMEWORKS="$BUNDLE_FRAMEWORKS $SDL2_image_LOCATION"
 	have_sdlimage_lib=yes
 	have_sdlimage_h=yes
 elif test "$have_framework_SDL_image" = yes ; then
 	ARANYM_CHECK_FRAMEWORK_LOCATION(SDL_image)
 	CPPFLAGS="$CPPFLAGS -I$SDL_image_LOCATION/Headers"
+	SDL_LIBS="$SDL_LIBS -framework SDL_image"
 	BUNDLE_FRAMEWORKS="$BUNDLE_FRAMEWORKS $SDL_image_LOCATION"
 	have_sdlimage_lib=yes
 	have_sdlimage_h=yes
@@ -1905,15 +2006,20 @@ if test "x$WANT_OPENGL" = "xyes"; then
 			have_opengl=yes
 			;;
 	esac
+	# the link test against SDL2 framework below fails because it does not use the SDL2 framework prefix
+	# so we will simply assume that OpenGL is available
+	if test "$have_framework_SDL2" = yes ; then
+		have_opengl=yes
+	fi
 	AC_MSG_CHECKING(for OpenGL support)
 	tmp_cflags="$CFLAGS"
 	tmp_libs="$LIBS"
 	if test "$have_opengl" = no; then
 		CFLAGS="$CFLAGS $SDL_CFLAGS"
 		LIBS="$LIBS $SDL_LIBS $GL_LIBS"
-		AC_TRY_COMPILE([
+		AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 			 #include "SDL_opengl.h"
-			],[],[have_opengl="yes"])
+			]], [[]])],[have_opengl="yes"],[])
 	fi
 	AC_MSG_RESULT($have_opengl)
 	CFLAGS="$tmp_cflags"
@@ -1928,7 +2034,7 @@ AM_CONDITIONAL([ENABLE_OPENGL], test "$WANT_OPENGL" = yes)
 
 
 dnl Check for zlib
-if [[ "x$WANT_LILO" = "xyes" ]]; then
+if [[ "$WANT_LILO" = "yes" -o "$WANT_NETBSD" = "yes" ]]; then
 	have_zlib=no
 	# Search using pkg-config
 	if test "x$PKG_CONFIG" != "x"; then
@@ -1937,7 +2043,7 @@ if [[ "x$WANT_LILO" = "xyes" ]]; then
 
 	# Fallback to autoconf (helps in Ubuntu 10.04 LTS)
 	if test "$have_zlib" = "no"; then
-		AC_CHECK_LIB(z, gzopen, [have_zlib=yes], [have_zlib=no])
+		AC_CHECK_LIB(z, gzopen, [have_zlib=yes; ZLIB_LIBS=-lz], [have_zlib=no])
 	fi
 
 	if test "$have_zlib" = "yes"; then
@@ -1976,6 +2082,14 @@ if [[ "x$WANT_LILO" = "xyes" ]]; then
 		AC_DEFINE([ENABLE_LILO], 1, [Define if lilo enabled])
 	else
 		AC_MSG_ERROR([Linux kernel requires functional MMU emulation])
+	fi
+fi
+
+if [[ "x$WANT_NETBSD" = "xyes" ]]; then
+	if [[ "x$WANT_MMU" = "xyes" ]]; then
+		AC_DEFINE([ENABLE_NETBSD], 1, [Define if netbsd enabled])
+	else
+		AC_MSG_ERROR([NetBSD kernel requires functional MMU emulation])
 	fi
 fi
 
@@ -2139,6 +2253,7 @@ if [[ "x$WANT_NFCLIPBRD" = "xyes" ]]; then
 		;;
 	*)
 		AC_CHECK_LIB(X11, XOpenDisplay,[SDL_LIBS="$SDL_LIBS -lX11"],,[-L/usr/X11R6/lib])
+		AC_CHECK_HEADERS(X11/Xlib.h)
 		if [[ "x$ac_cv_lib_X11_XOpenDisplay" = "xyes" ]]; then
 			AC_DEFINE([NFCLIPBRD_SUPPORT], 1)
 		else
@@ -2161,6 +2276,15 @@ if [[ "$WANT_NFEXEC" = yes ]]; then
 	PROVIDES_NF="$PROVIDES_NF exec"
 fi
 AM_CONDITIONAL([NFEXEC_SUPPORT], test "$WANT_NFEXEC" = "yes")
+
+
+dnl Natfeat configuration values
+
+if [[ "$WANT_NFCONFIG" = yes ]]; then
+	AC_DEFINE([NFCONFIG_SUPPORT], 1, [Define if you want to use NF configuration])
+	PROVIDES_NF="$PROVIDES_NF config"
+fi
+AM_CONDITIONAL([NFCONFIG_SUPPORT], test "$WANT_NFCONFIG" = "yes")
 
 
 if [[ "x$WANT_NFCLIPBRD" = "xyes" ]]; then
@@ -2204,6 +2328,10 @@ if test "x$WANT_PARALLELPARPORT" = "xyes" ; then
 	fi
 fi
 AM_CONDITIONAL([ENABLE_PARALLELPARPORT], test "$WANT_PARALLELPARPORT" = yes)
+
+if test "$ac_cv_func_pipe" = "yes" -a "$ac_cv_func_fork" = "yes"; then
+	AC_DEFINE([ENABLE_PARALLELPIPE], 1, [Define if you want to use pipes for parallel port output])
+fi
 
 dnl Linux /dev/sequencer MIDI support
 
@@ -2281,6 +2409,40 @@ AC_SUBST(LDFLAGS_FOR_BUILD)
 
 if test "$am__include" = "include"; then am__include=-include; fi
 
+top_srcdir=`(cd $srcdir; pwd)`
+
+case $sdl_static in
+	SDL1)
+      echo
+      echo "configuring in SDL1"
+      echo
+	  mkdir -p SDL1/build
+	  cd SDL1 && \
+	  	${top_srcdir}/SDL1/configure \
+	  	CFLAGS="-O2 -fomit-frame-pointer $ARM_CFLAGS -DNO_SHARED_MEMORY" \
+		--prefix=/usr \
+		--disable-shared \
+		--disable-alsatest \
+		--disable-esdtest \
+		--disable-rpath \
+		--disable-x11-shared \
+		--disable-pulseaudio-shared \
+		--disable-esd-shared \
+		--disable-osmesa-shared \
+		--disable-video-svga \
+		--disable-video-ps3 \
+		--disable-input-tslib \
+		&& cd ..
+      ;;
+    SDL2)
+      echo
+      echo "configuring in SDL2"
+      echo
+	  mkdir -p SDL2/build
+	  cd SDL2/build && ${top_srcdir}/SDL2/configure CFLAGS="-O2 -fomit-frame-pointer $ARM_CFLAGS" --prefix=/usr --disable-shared --disable-alsatest --disable-esdtest && cd ../..
+      ;;
+esac
+
 AC_CONFIG_FILES([
 Makefile
 src/Makefile
@@ -2295,6 +2457,7 @@ echo
 echo "ARAnyM configuration summary:"
 echo
 echo "SDL version ................... ........ : $sdl_version"
+echo "SDL static .................... ........ : $sdl_static"
 echo "Use exclusive spcflags handling ........ : $WANT_SPCFLAGS_EXCL"
 echo "Use JIT compiler ....................... : $WANT_JIT"
 echo "Use JIT compiler for FPU instructions .. : $WANT_JIT_FPU"
@@ -2327,6 +2490,7 @@ echo "Support for ethernet ................... : $HAVE_ETHERNET"
 echo "GUI .................................... : $WANT_SDLGUI"
 echo "OpenGL ................................. : $WANT_OPENGL"
 echo "Linux-m68k loader ...................... : $WANT_LILO"
+echo "NetBSD-m68k loader ..................... : $WANT_NETBSD"
 echo "Zlib ................................... : $have_zlib"
 echo "libusb-1.0.............................. : $WITH_USBHOST"
 echo "NatFeat CD-ROM driver .................. : $NFCDROM_DRIVER"
@@ -2338,6 +2502,7 @@ echo "NatFeat Clipboard ...................... : $WANT_NFCLIPBRD"
 echo "NatFeat VDI driver ..................... : $WANT_NFVDI"
 echo "NatFeat SCSI driver .................... : $WANT_NFSCSI"
 echo "NatFeat host exec driver ............... : $WANT_NFEXEC"
+echo "NatFeat configuration .................. : $WANT_NFCONFIG"
 echo "Exception per second limiter ........... : $WANT_EPSLIMITER"
 echo "Linux/X86 h/w access for parallel port.. : $WANT_PARALLELX86"
 echo "Linux /dev/parport for parallel port.... : $WANT_PARALLELPARPORT"

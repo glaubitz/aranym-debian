@@ -13,7 +13,7 @@
 #     Usage: dyngl.pl -protos /usr/include/GL/gl.h /usr/include/GL/glext.h /usr/include/GL/osmesa.h > tools/glfuncs.h
 #
 #     This file MUST NOT automatically be recreated by make, for several reasons:
-#        - The gl headers may be different from system to system. However, the NFOSMesa interface expect
+#        - The gl headers may be different from system to system. However, the NFOSMesa interface expects
 #          a certain list of functions to be available.
 #        - This script (and make) may not know where the headers are actually stored,
 #          only the compiler knows.
@@ -31,13 +31,14 @@
 #          - Return types that are pointers usually dont work, because that
 #            memory would not point to emulated Atari memory. Look at glGetString()
 #            how this (sometimes) can be solved. Otherwise, if you decide not to
-#            export such a function, add it to the %blacklist hash.
+#            export such a function, add it to the %blacklist hash,
+#            or create a dummy macro that returns an error code
 #          - add enums for new functions to atari/nfosmesa/enum-gl.h (at the end, dont reuse any existing numbers!)
 #            This is not done automatically, because the numbers must not change for old functions.
 #          - If new types are used in the prototypes, add them to atari/nfosmesa/gltypes.h
 #
-#     The current version (API Version 3) was generated from <GL/gl.h> on Linux,
-#     glext.h from Khronos group (http://www.opengl.org/registry/api/GL/glext.h, Date 2018-01-14
+#     The current version (API Version 4) was generated from <GL/gl.h> on Linux,
+#     glext.h from Khronos group (http://www.opengl.org/registry/api/GL/glext.h, Date 2019-06-11
 #     and osmesa.h from Mesa 11.2.
 #
 # -macros:
@@ -75,6 +76,11 @@
 #     Generate the case statements that are used to implement the NFOSMesa feature.
 #
 #     Usage: dyngl.pl -dispatch tools/glfuncs.h > src/natfeat/nfosmesa/dispatch-gl.c
+#
+#  -paramcount:
+#     Generate a table with number of function parameters to fetch from callers stack
+#
+#     Usage: dyngl.pl -paramcount tools/glfuncs.h > src/natfeat/nfosmesa/paramcount-gl.c
 #
 #  -ldgheader:
 #     Generate the atari header file needed to use osmesa.ldg.
@@ -144,45 +150,6 @@ my $inc_gltypes = "atari/nfosmesa/gltypes.h";
 my %blacklist = (
 	'glGetString' => 1,     # handled separately
 	'glGetStringi' => 1,    # handled separately
-	'glCreateSyncFromCLeventARB' => 1,
-	'glDebugMessageCallback' => 1,
-	'glDebugMessageCallbackAMD' => 1,
-	'glDebugMessageCallbackARB' => 1,
-	'glGetBufferSubData' => 1,
-	'glGetBufferSubDataARB' => 1,
-	'glGetNamedBufferSubDataEXT' => 1,
-	'glGetNamedBufferSubData' => 1,
-	'glMapBuffer' => 1,
-	'glMapBufferARB' => 1,
-	'glMapBufferRange' => 1,
-	'glMapObjectBufferATI' => 1,
-	'glMapNamedBufferEXT' => 1,
-	'glMapNamedBufferRangeEXT' => 1,
-	'glMapNamedBuffer' => 1,
-	'glMapNamedBufferRange' => 1,
-	'glMapTexture2DINTEL' => 1,
-	'glImportSyncEXT' => 1,
-	'glProgramCallbackMESA' => 1,
-	'glTextureRangeAPPLE' => 1,
-	'glGetTexParameterPointervAPPLE' => 1,
-	'glInstrumentsBufferSGIX' => 1,
-	# GL_NV_vdpau_interop
-	'glVDPAUInitNV' => 1,
-	'glVDPAUFiniNV' => 1,
-	'glVDPAURegisterVideoSurfaceNV' => 1,
-	'glVDPAURegisterOutputSurfaceNV' => 1,
-	'glVDPAUIsSurfaceNV' => 1,
-	'glVDPAUUnregisterSurfaceNV' => 1,
-	'glVDPAUGetSurfaceivNV' => 1,
-	'glVDPAUSurfaceAccessNV' => 1,
-	'glVDPAUMapSurfacesNV' => 1,
-	'glVDPAUUnmapSurfacesNV' => 1,
-	# GL_NV_draw_vulkan_image
-	'glGetVkProcAddrNV' => 1,
-	# from GL_EXT_memory_object; could not figure out yet
-	# how to get at the size of those objects
-	'glGetUnsignedBytevEXT' => 1,
-	'glGetUnsignedBytei_vEXT' => 1,
 );
 
 #
@@ -196,6 +163,7 @@ my %pointer_types = (
 	'GLprogramcallbackMESA' => 1,
 	'GLeglClientBufferEXT' => 1,
 	'GLVULKANPROCNV' => 1,
+	'GLeglImageOES' => 1,
 );
 
 #
@@ -283,7 +251,7 @@ my %printf_formats = (
 	'long' => '%ld',
 	'GLhandleARB' => '%u',
 	'GLsync' => '" PRI_PTR "',
-	'GLvdpauSurfaceNV' => '" PRI_IPTR "',
+	'GLvdpauSurfaceNV' => '%" PRI_IPTR "',
 	'GLDEBUGPROC' => '" PRI_PTR "',
 	'GLDEBUGPROCAMD' => '" PRI_PTR "',
 	'GLDEBUGPROCARB' => '" PRI_PTR "',
@@ -291,6 +259,7 @@ my %printf_formats = (
 	'GLeglClientBufferEXT' => '" PRI_PTR "',
 	'GLVULKANPROCNV' => '" PRI_PTR "',
 	'OSMesaContext' => '%u',  # type is a pointer, but we return a handle instead
+	'GLeglImageOES' => '" PRI_PTR "',
 );
 
 
@@ -621,6 +590,18 @@ my %paramlens = (
 
 	# GL_EXT_window_rectangles
 	'glWindowRectanglesEXT' => [ { 'name' => 'box', 'inout' => 'in', 'len' => '4 * count' } ],
+
+	# GL_NV_shading_rate_image
+	'glGetShadingRateImagePaletteNV' => [ { 'name' => 'rate', 'inout' => 'out', 'len' => '1' } ],
+	'glGetShadingRateSampleLocationivNV' => [ { 'name' => 'location', 'inout' => 'out', 'len' => '3' } ],
+	'glShadingRateImagePaletteNV' => [ { 'name' => 'rates', 'inout' => 'in', 'len' => 'count' } ],
+	'glShadingRateSampleOrderCustomNV' => [ { 'name' => 'locations', 'inout' => 'in', 'len' => '3 * samples' } ],
+
+	# GL_NV_memory_attachment
+	'glGetMemoryObjectDetachedResourcesuivNV' => [ { 'name' => 'params', 'inout' => 'out', 'len' => 'count' } ],
+
+	# GL_NV_scissor_exclusive
+	'glScissorExclusiveArrayvNV' => [ { 'name' => 'v', 'inout' => 'in', 'len' => 'count * 4' } ],
 );
 
 
@@ -978,6 +959,7 @@ sub read_includes()
 							my $name = $2;
 							$type =~ s/^ *//;
 							$type =~ s/ *$//;
+							$type = 'GLuint' if ($type eq 'unsigned');
 							my $pointer = ($type =~ s/\*$//);
 							if ($pointer) {
 								$type =~ s/ *$//;
@@ -1083,7 +1065,7 @@ sub read_enums()
 # (ie. all parameters are passed as values)
 # no entry needs to be made here.
 # If there is an entry, AND its value is != 0,
-# a macro FN_UPPERCASENAME has to be defined in nfosmesa.cpp.
+# a macro FN_UPPERCASENAME has to be defined in nfosmesa_macros.h.
 # In some cases, the length of the array can be deduced from
 # some of the other parameters; in such cases, you should make
 # an entry to the paramlens hash above, and set the entry here to 0,
@@ -2986,6 +2968,47 @@ my %macros = (
 	# GL_NV_conservative_raster_pre_snap_triangles
 	'glConservativeRasterParameteriNV' => 0,
 	
+	# GL_NV_shading_rate_image
+	'glBindShadingRateImageNV' => 0,
+	'glGetShadingRateImagePaletteNV' => 2,
+	'glGetShadingRateSampleLocationivNV' => 2,
+	'glShadingRateImageBarrierNV' => 0,
+	'glShadingRateImagePaletteNV' => 2,
+	'glShadingRateSampleOrderCustomNV' => 2,
+	'glShadingRateSampleOrderNV' => 0,
+
+	# GL_NV_memory_attachment
+	'glGetMemoryObjectDetachedResourcesuivNV' => 2,
+	'glResetMemoryObjectParameterNV' => 0,
+	'glTexAttachMemoryNV' => 0,
+	'glBufferAttachMemoryNV' => 0,
+	'glTextureAttachMemoryNV' => 0,
+	'glNamedBufferAttachMemoryNV' => 0,
+
+	# GL_NV_mesh_shader
+	'glDrawMeshTasksNV' => 0,
+	'glDrawMeshTasksIndirectNV' => 0,
+	'glMultiDrawMeshTasksIndirectCountNV' => 0,
+	'glMultiDrawMeshTasksIndirectNV' => 0,
+
+	# GL_EXT_EGL_image_storage
+	'glEGLImageTargetTexStorageEXT' => 1,
+	'glEGLImageTargetTextureStorageEXT' => 1,
+
+	# GL_EXT_shader_framebuffer_fetch
+	'glFramebufferFetchBarrierEXT' => 0,
+
+	# GL_AMD_framebuffer_multisample_advanced
+	'glNamedRenderbufferStorageMultisampleAdvancedAMD' => 0,
+	'glRenderbufferStorageMultisampleAdvancedAMD' => 0,
+
+	# GL_NV_scissor_exclusive
+	'glScissorExclusiveArrayvNV' => 2,
+	'glScissorExclusiveNV' => 0,
+
+	# GL_NV_vdpau_interop2
+	'glVDPAURegisterVideoSurfaceWithPictureStructureNV' => 0,
+
 	# Version 1.1
 	'glAccum' => 0,
 	'glAlphaFunc' => 0,
@@ -4100,6 +4123,47 @@ my %macros = (
 	'glMultiDrawArraysIndirectCount' => 1,
 	'glMultiDrawElementsIndirectCount' => 1,
 	'glPolygonOffsetClamp' => 0,
+	
+	# unimplemented
+	'glCreateSyncFromCLeventARB' => 1,
+	'glDebugMessageCallback' => 1,
+	'glDebugMessageCallbackAMD' => 1,
+	'glDebugMessageCallbackARB' => 1,
+	'glGetBufferSubData' => 1,
+	'glGetBufferSubDataARB' => 1,
+	'glGetNamedBufferSubDataEXT' => 1,
+	'glGetNamedBufferSubData' => 1,
+	'glMapBuffer' => 1,
+	'glMapBufferARB' => 1,
+	'glMapBufferRange' => 1,
+	'glMapObjectBufferATI' => 1,
+	'glMapNamedBufferEXT' => 1,
+	'glMapNamedBufferRangeEXT' => 1,
+	'glMapNamedBuffer' => 1,
+	'glMapNamedBufferRange' => 1,
+	'glMapTexture2DINTEL' => 1,
+	'glImportSyncEXT' => 1,
+	'glProgramCallbackMESA' => 1,
+	'glInstrumentsBufferSGIX' => 1,
+	# GL_NV_vdpau_interop
+	'glVDPAUInitNV' => 1,
+	'glVDPAUFiniNV' => 1,
+	'glVDPAURegisterVideoSurfaceNV' => 1,
+	'glVDPAURegisterOutputSurfaceNV' => 1,
+	'glVDPAUIsSurfaceNV' => 1,
+	'glVDPAUUnregisterSurfaceNV' => 1,
+	'glVDPAUGetSurfaceivNV' => 1,
+	'glVDPAUSurfaceAccessNV' => 1,
+	'glVDPAUMapSurfacesNV' => 1,
+	'glVDPAUUnmapSurfacesNV' => 1,
+	# GL_NV_vdpau_interop2
+	'glVDPAURegisterVideoSurfaceWithPictureStructureNV' => 1,
+	# GL_NV_draw_vulkan_image
+	'glGetVkProcAddrNV' => 1,
+	# from GL_EXT_memory_object; could not figure out yet
+	# how to get at the size of those objects
+	'glGetUnsignedBytevEXT' => 1,
+	'glGetUnsignedBytei_vEXT' => 1,
 );
 
 
@@ -4342,6 +4406,7 @@ sub gen_calls() {
 	my $uppername;
 	my $gl;
 	my $args;
+	my $params;
 	my $debug_args;
 	my $noconv_args;
 	my $printf_format;
@@ -4364,7 +4429,8 @@ sub gen_calls() {
 		$debug_args = $ent->{debug_args};
 		$printf_format = $ent->{printf_format};
 		$uppername = uc($function_name);
-	
+		$params = $ent->{params};
+
 		if ($return_type eq "void")
 		{
 			$retvar = "";
@@ -4379,18 +4445,69 @@ sub gen_calls() {
 			print "/* FIXME: $return_type cannot be returned */\n";
 			++$num_longlongs;
 		}
-		if ($prototype ne $prototype_mem)
-		{
-			print "#if NFOSMESA_POINTER_AS_MEMARG\n";
-			print "$return_type OSMesaDriver::nf$function_name($prototype_mem)\n";
-			print "#else\n";
-			print "$return_type OSMesaDriver::nf$function_name($prototype)\n";
-			print "#endif\n";
+		print "$return_type OSMesaDriver::nf$function_name(const uint32_t *nf_params)\n";
+		print "{\n";
+		my $argcount = $#$params + 1;
+		if ($argcount > 0) {
+			my $paramnum = 0;
+			my $indent = "\t";
+			for (my $argc = 0; $argc < $argcount; $argc++)
+			{
+				my $type = $params->[$argc]->{type};
+				my $name = $params->[$argc]->{name};
+				my $pointer = $params->[$argc]->{pointer} ? "*" : "";
+				if ($params->[$argc]->{pointer} || defined($pointer_types{$type}))
+				{
+					print "#if NFOSMESA_POINTER_AS_MEMARG\n";
+					print "${indent}memptr\n";
+					print "#else\n";
+					print "${indent}$type";
+					if ($params->[$argc]->{pointer} <= 1 && !defined($pointer_types{$type}))
+					{
+						print " *";
+					}
+					print "\n#endif\n";
+					print "\t${indent}$name = ";
+				} else
+				{
+					print "${indent}$type $name = ";
+				}
+				if ($params->[$argc]->{pointer} || defined($pointer_types{$type}))
+				{
+					print "getStackedPointer($paramnum, ${type} ${pointer});\n";
+					++$paramnum;
+				} elsif ($type eq 'GLdouble' || $type eq 'GLclampd')
+				{
+					print "getStackedDouble($paramnum);\n";
+					$paramnum += 2;
+				} elsif ($type eq 'GLfloat' || $type eq 'GLclampf')
+				{
+					print "getStackedFloat($paramnum);\n";
+					++$paramnum;
+				} elsif (defined($longlong_types{$type}))
+				{
+					print "getStackedParameter64($paramnum);\n";
+					$paramnum += 2;
+				} elsif ($type eq 'GLhandleARB')
+				{
+					# legacy MacOSX headers declare GLhandleARB as void *
+					print "(GLhandleARB)(uintptr_t)getStackedParameter($paramnum);\n";
+					++$paramnum;
+				} elsif ($type eq 'GLsync')
+				{
+					# GLsync declared as pointer type on host; need a cast here
+					print "(GLsync)(uintptr_t)getStackedParameter($paramnum);\n";
+					++$paramnum;
+				} else
+				{
+					print "getStackedParameter($paramnum);\n";
+					++$paramnum;
+				}
+			}
 		} else
 		{
-			print "$return_type OSMesaDriver::nf$function_name($prototype)\n";
+			print "\tUNUSED(nf_params);\n";
 		}
-		print "{\n";
 		print "\tD(bug(\"nfosmesa: $function_name($printf_format)\"";
 		print ", " unless ($args eq "");
 		print "$debug_args));\n";
@@ -4638,6 +4755,7 @@ sub gen_paramcount() {
 	print "\n};\n";
 	print "#define NFOSMESA_MAXPARAMS $maxcount\n";
 	print "\n\n";
+
 	print "static struct {\n";
 	print "\tconst char *name;\n";
 	print "\tunsigned int funcno;\n";
@@ -4702,58 +4820,12 @@ sub gen_dispatch() {
 			$ret = "ret = ";
 			if ($return_type =~ /\*/ || defined($pointer_types{$return_type}) || $return_type eq 'GLhandleARB' || $return_type eq 'GLsync')
 			{
-				$ret .= '(uint32)(uintptr_t)';
+				$ret .= '(uint32_t)(uintptr_t)';
 			}
 		}
 		my $argcount = $#$params + 1;
-		print "\t\t\tD(funcname = \"${function_name}\");\n";
 		print "\t\t\tif (GL_ISAVAILABLE(${function_name}))\n" if ($gl eq 'gl');
-		print "\t\t\t${ret}nf${function_name}(";
-		
-		if ($argcount > 0) {
-			my $paramnum = 0;
-			my $indent = "\n\t\t\t\t";
-			for (my $argc = 0; $argc < $argcount; $argc++)
-			{
-				my $type = $params->[$argc]->{type};
-				my $name = $params->[$argc]->{name};
-				my $pointer = $params->[$argc]->{pointer} ? "*" : "";
-				my $comment = " /* ${type} ${pointer}${name} */";
-				my $comma = ($argc < ($argcount - 1)) ? "," : "";
-				if ($params->[$argc]->{pointer} || defined($pointer_types{$type}))
-				{
-					print "${indent}getStackedPointer($paramnum, ${type} ${pointer})$comma $comment";
-					++$paramnum;
-				} elsif ($type eq 'GLdouble' || $type eq 'GLclampd')
-				{
-					print "${indent}getStackedDouble($paramnum)$comma $comment";
-					$paramnum += 2;
-				} elsif ($type eq 'GLfloat' || $type eq 'GLclampf')
-				{
-					print "${indent}getStackedFloat($paramnum)$comma $comment";
-					++$paramnum;
-				} elsif (defined($longlong_types{$type}))
-				{
-					print "${indent}getStackedParameter64($paramnum)$comma $comment";
-					$paramnum += 2;
-				} elsif ($type eq 'GLhandleARB')
-				{
-					# legacy MacOSX headers declare GLhandleARB as void *
-					print "${indent}(GLhandleARB)(uintptr_t)getStackedParameter($paramnum)$comma $comment";
-					++$paramnum;
-				} elsif ($type eq 'GLsync')
-				{
-					# GLsync declared as pointer type on host; need a cast here
-					print "${indent}(GLsync)(uintptr_t)getStackedParameter($paramnum)$comma $comment";
-					++$paramnum;
-				} else
-				{
-					print "${indent}getStackedParameter($paramnum)$comma $comment";
-					++$paramnum;
-				}
-			}
-		}
-		print ");\n";
+		print "\t\t\t${ret}nf${function_name}(nf_params);\n";
 		print "\t\t\tbreak;\n";
 		print("#endif\n") if (defined($blacklist{$function_name}));
 		
@@ -4927,8 +4999,8 @@ EOF
 			$prototype = "NOTHING";
 			$prototype_mem = "NOTHING";
 		} else {
-			$prototype = "AND " . $prototype;
-			$prototype_mem = "AND " . $prototype_mem;
+			# $prototype = "AND " . $prototype;
+			# $prototype_mem = "AND " . $prototype_mem;
 		}
 
 		my $skip_for_tiny = ! defined($tinygl{$gl . $function_name});
@@ -5078,7 +5150,7 @@ EOF
 			{
 				$prototype = "NOTHING";
 			} else {
-				$prototype = "AND " . $prototype;
+				# $prototype = "AND " . $prototype;
 			}
 	
 			if ($complete_name eq 'glGetString')
@@ -5234,7 +5306,6 @@ sub gen_ldgheader() {
 extern "C" {
 #endif
 
-
 /*
  * load & initialize NFOSmesa
  */
@@ -5315,6 +5386,10 @@ EOF
 };
 
 extern struct _gl_osmesa gl;
+
+#ifdef __cplusplus
+}
+#endif
 
 
 #ifndef NFOSMESA_NO_MANGLE
@@ -5571,7 +5646,7 @@ sub gen_tinyldglink() {
 		{
 			$prototype = "NOTHING";
 		} else {
-			$prototype = "AND " . $prototype;
+			# $prototype = "AND " . $prototype;
 		}
 		$complete_name = $gl . $function_name;
 		# remove trailing 'f' from export name
@@ -6173,12 +6248,12 @@ extern "C" {
 #endif
 
 /*
- * load & initialize NFOsmesa
+ * load & initialize NFOSmesa
  */
 struct gl_public *slb_load_osmesa(const char *path);
 
 /*
- * unload NFOsmesa
+ * unload NFOSmesa
  */
 void slb_unload_osmesa(struct gl_public *pub);
 
@@ -6273,7 +6348,6 @@ EOF
 # emit trailer
 #
 	print << "EOF";
-
 #endif
 
 $ldg_trailer

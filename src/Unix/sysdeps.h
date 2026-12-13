@@ -72,13 +72,7 @@
 # include <unistd.h>
 #endif
 
-#ifdef HAVE_SYS_STAT_H
-# include <sys/stat.h>
-#endif
-
-#ifdef HAVE_STAT_H
-# include <stat.h>
-#endif
+#include "stat_.h"
 
 #ifdef HAVE_SYS_TYPES_H
 # include <sys/types.h>
@@ -125,18 +119,26 @@
 #endif
 
 #ifdef HAVE_FCNTL_H
+/* make sure fcntl() does not get redirected to fcntl64() in 32bit builds */
+# if defined(__linux__) && __SIZEOF_POINTER__ < 8
+#  undef fcntl
+#  ifdef __cplusplus
+extern "C"
+#  endif
+int fcntl(int __fd, int __cmd, ...) __asm__("fcntl");
+# endif
 # include <fcntl.h>
+# if defined(__linux__) && __SIZEOF_POINTER__ < 8
+#  undef fcntl
+# endif
 #endif
 
-#ifdef TIME_WITH_SYS_TIME
+#ifdef HAVE_SYS_TIME_H
 # include <sys/time.h>
+#endif
+
+#ifdef HAVE_TIME_H
 # include <time.h>
-#else
-# ifdef HAVE_SYS_TIME_H
-#  include <sys/time.h>
-# else
-#  include <time.h>
-# endif
 #endif
 
 #if HAVE_DIRENT_H
@@ -161,6 +163,7 @@
 extern void install_sigsegv(void);
 extern void uninstall_sigsegv(void);
 void real_segmentationfault(void);
+void install_sigchild_handler(void);
 
 #if (defined(OS_cygwin) || defined(OS_mingw)) && defined(EXTENDED_SIGSEGV)
 #ifdef __cplusplus
@@ -268,7 +271,6 @@ typedef int64 intptr;
 #define uae_s64 int64
 #define uae_u64 uint64
 typedef uae_u32 uaecptr;
-typedef char flagtype;
 
 #ifdef __cplusplus
 # if __cplusplus >= 201103L

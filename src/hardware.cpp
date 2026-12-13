@@ -38,6 +38,7 @@
 #include "videl.h"
 #include "videl_zoom.h"
 #include "joypads.h"
+#include "scc.h"
 
 #define DEBUG 0
 #include "debug.h"
@@ -129,7 +130,6 @@ BASE_IO *getModule(memptr addr)
 
 ARADATA* getARADATA(){ return aradata; /* (ARADATA*)arhw[ARADATA];*/ }
 MFP* getMFP()		{ return mfp; }
-IKBD* getIKBD()		{ return ikbd; }
 MIDI* getMIDI()		{ return midi; }
 YAMAHA* getYAMAHA()	{ return yamaha; }
 VIDEL* getVIDEL()	{ return videl; }

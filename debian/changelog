@@ -1,3 +1,18 @@
+aranym (2.1.0-1) unstable; urgency=medium
+
+  * New upstream release
+  * Drop debian/patches/0001-Use-pow10-only-when-it-s-available.patch
+  * Add libglu1-mesa-dev to Build-Depends in debian/control
+  * Remove autotools-dev from Build-Depends in debian/control
+  * Remove dpkg-dev from Build-Depends in debian/control
+  * Replace libsdl-image1.2-dev with libsdl2-image-dev in Build-Depends
+    in debian/control
+  * Replace libsdl1.2-dev with libsdl2-dev in Build-Depends
+    in debian/control (Closes: #985183)
+  * Add debian/watch file
+
+ -- John Paul Adrian Glaubitz <glaubitz@physik.fu-berlin.de>  Sun, 13 Dec 2026 12:13:34 +0100
+
 aranym (1.1.0-4) unstable; urgency=medium
 
   * Drop quilt from Build-Depends in debian/control (Closes: #1129650)

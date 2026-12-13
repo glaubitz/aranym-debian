@@ -12,7 +12,7 @@ Build-Depends: bzip2,
                libglu1-mesa-dev,
                libmpfr-dev,
                libsdl2-image-dev,
-               libsdl1.2-dev,
+               libsdl2-dev,
                libusb-1.0-0-dev [!hurd-any]
 
 Package: aranym

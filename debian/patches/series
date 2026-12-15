@@ -1,1 +1,2 @@
 0001-Redirect-fcntl-only-with-enable-old-glibc.patch
+0002-aratapif-use-the-glibc-wrapper-only-with-enable-old-.patch

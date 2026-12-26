@@ -86,6 +86,7 @@ private:
 	uint8 index;
 	char nvram_filename[512];
 	struct tm frozen_time;
+	int user_boot_delay;	// the NVRAM value replaced by patch(), or -1
 	
 public:
 	RTC(memptr, uint32);
@@ -110,5 +111,8 @@ private:
 };
 
 extern RTC *rtc;
+
+/* the Falcon video mode used for booting; usable before the hardware is initialized */
+uint16 getBootVideoMode();
 
 #endif /* _RTC_H */

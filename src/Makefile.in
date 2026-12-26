@@ -92,9 +92,8 @@ build_triplet = @build@
 host_triplet = @host@
 @OS_TYPE_beos_TRUE@am__append_1 = -I$(srcdir)/Unix/beos
 @SDL_GUI_TRUE@am__append_2 = -I$(srcdir)/gui-sdl
-bin_PROGRAMS = aranym$(EXEEXT) $(am__EXEEXT_1)
-@NEED_ARATAPIF_TRUE@am__append_3 = aratapif
-@SDL_GUI_TRUE@am__append_4 = \
+bin_PROGRAMS = aranym$(EXEEXT)
+@SDL_GUI_TRUE@am__append_3 = \
 @SDL_GUI_TRUE@	gui-sdl/sdlgui.cpp gui-sdl/sdlgui.h \
 @SDL_GUI_TRUE@	gui-sdl/sdlgui.rsc gui-sdl/sdlgui.rso gui-sdl/sdlgui.sdl \
 @SDL_GUI_TRUE@	gui-sdl/dialog.cpp gui-sdl/dialog.h \
@@ -124,15 +123,15 @@ bin_PROGRAMS = aranym$(EXEEXT) $(am__EXEEXT_1)
 
 #gui-sdl/fontsmall.h: gui-sdl/aranym09.txt
 #	fntconv --aranym --varname fontsmall_bits -o $@ $<
-@NEED_GETOPT_TRUE@am__append_5 = Unix/getopt_init.c Unix/getopt1.c Unix/getopt.c Unix/getopt.h
-@USE_DEBUGGER_TRUE@am__append_6 = uae_cpu/debug.cpp
-@OS_TYPE_linux_TRUE@am__append_7 = midi_sequencer.cpp Unix/linux/parameters_linux.cpp Unix/linux/ethernet_linux.cpp Unix/linux/ethernet_linux.h Unix/host_filesys_unix.cpp
-@OS_TYPE_cygwin_TRUE@@OS_TYPE_linux_FALSE@am__append_8 = Unix/cygwin/parameters_cygwin.cpp Unix/cygwin/tools_cygwin.cpp Unix/cygwin/ethernet_cygwin.cpp Unix/cygwin/ethernet_cygwin.h Unix/cygwin/win32_supp.cpp Unix/win32_supp.h Unix/windows_ver.h
-@OS_TYPE_cygwin_TRUE@@OS_TYPE_linux_FALSE@am__append_9 = $(WIN32_RC_OBJS)
-@OS_TYPE_cygwin_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_TRUE@am__append_10 = Unix/cygwin/parameters_cygwin.cpp Unix/cygwin/tools_cygwin.cpp Unix/cygwin/ethernet_cygwin.cpp Unix/cygwin/ethernet_cygwin.h Unix/cygwin/win32_supp.cpp Unix/win32_supp.h Unix/windows_ver.h
-@OS_TYPE_cygwin_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_TRUE@am__append_11 = $(WIN32_RC_OBJS)
-@OS_TYPE_cygwin_FALSE@@OS_TYPE_irix_TRUE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@am__append_12 = Unix/parameters_unix.cpp Unix/irix/unaligned.c Unix/host_filesys_unix.cpp
-@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_TRUE@am__append_13 = \
+@NEED_GETOPT_TRUE@am__append_4 = Unix/getopt_init.c Unix/getopt1.c Unix/getopt.c Unix/getopt.h
+@USE_DEBUGGER_TRUE@am__append_5 = uae_cpu/debug.cpp
+@OS_TYPE_linux_TRUE@am__append_6 = midi_sequencer.cpp Unix/linux/parameters_linux.cpp Unix/linux/ethernet_linux.cpp Unix/linux/ethernet_linux.h Unix/host_filesys_unix.cpp
+@OS_TYPE_cygwin_TRUE@@OS_TYPE_linux_FALSE@am__append_7 = Unix/cygwin/parameters_cygwin.cpp Unix/cygwin/tools_cygwin.cpp Unix/cygwin/ethernet_cygwin.cpp Unix/cygwin/ethernet_cygwin.h Unix/cygwin/win32_supp.cpp Unix/win32_supp.h Unix/windows_ver.h
+@OS_TYPE_cygwin_TRUE@@OS_TYPE_linux_FALSE@am__append_8 = $(WIN32_RC_OBJS)
+@OS_TYPE_cygwin_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_TRUE@am__append_9 = Unix/cygwin/parameters_cygwin.cpp Unix/cygwin/tools_cygwin.cpp Unix/cygwin/ethernet_cygwin.cpp Unix/cygwin/ethernet_cygwin.h Unix/cygwin/win32_supp.cpp Unix/win32_supp.h Unix/windows_ver.h
+@OS_TYPE_cygwin_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_TRUE@am__append_10 = $(WIN32_RC_OBJS)
+@OS_TYPE_cygwin_FALSE@@OS_TYPE_irix_TRUE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@am__append_11 = Unix/parameters_unix.cpp Unix/irix/unaligned.c Unix/host_filesys_unix.cpp
+@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_TRUE@am__append_12 = \
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_TRUE@	Unix/parameters_unix.cpp \
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_TRUE@	Unix/host_filesys_unix.cpp \
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_TRUE@	Unix/darwin/ethernet_darwin.cpp Unix/darwin/ethernet_darwin.h \
@@ -140,7 +139,7 @@ bin_PROGRAMS = aranym$(EXEEXT) $(am__EXEEXT_1)
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_TRUE@	Unix/darwin/SDLHotkeysRefresh.M \
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_TRUE@	$(empty)
 
-@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_FALSE@am__append_14 = \
+@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_FALSE@am__append_13 = \
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_FALSE@	gui-osx/SDLMain.m gui-osx/SDLMain.h \
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_FALSE@	Unix/MacOSX/parameters_MacOSX.cpp \
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_FALSE@	Unix/darwin/ethernet_darwin.cpp Unix/darwin/ethernet_darwin.h \
@@ -149,18 +148,18 @@ bin_PROGRAMS = aranym$(EXEEXT) $(am__EXEEXT_1)
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_FALSE@	Unix/MacOSX/ethernet_macosx.cpp Unix/MacOSX/ethernet_macosx.h \
 @OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@@WITH_FINK_FALSE@	$(empty)
 
-@OS_TYPE_beos_TRUE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_FALSE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@am__append_15 = Unix/parameters_unix.cpp Unix/host_filesys_unix.cpp Unix/beos/cdrom_beos.cpp Unix/beos/cdrom_beos.h
-@OS_TYPE_beos_FALSE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_FALSE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@am__append_16 = Unix/parameters_unix.cpp Unix/host_filesys_unix.cpp
-@ARM64_JIT_TRUE@@USE_JIT_TRUE@am__append_17 = uae_cpu/compiler/arm64/aranym_arm64.cpp
-@ARM64_JIT_TRUE@@USE_JIT_TRUE@am__append_18 = uae_cpu/compiler/arm64/compemu_arm.cpp uae_cpu/compiler/arm64/compstbl_arm.cpp
-@ARM64_JIT_FALSE@@USE_JIT_TRUE@am__append_19 = \
+@OS_TYPE_beos_TRUE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_FALSE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@am__append_14 = Unix/parameters_unix.cpp Unix/host_filesys_unix.cpp Unix/beos/cdrom_beos.cpp Unix/beos/cdrom_beos.h
+@OS_TYPE_beos_FALSE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_FALSE@@OS_TYPE_irix_FALSE@@OS_TYPE_linux_FALSE@@OS_TYPE_mingw_FALSE@am__append_15 = Unix/parameters_unix.cpp Unix/host_filesys_unix.cpp
+@ARM64_JIT_TRUE@@USE_JIT_TRUE@am__append_16 = uae_cpu/compiler/arm64/aranym_arm64.cpp
+@ARM64_JIT_TRUE@@USE_JIT_TRUE@am__append_17 = uae_cpu/compiler/arm64/compemu_arm.cpp uae_cpu/compiler/arm64/compstbl_arm.cpp
+@ARM64_JIT_FALSE@@USE_JIT_TRUE@am__append_18 = \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	uae_cpu/compiler/compemu.h \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	uae_cpu/compiler/flags_arm.h \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	uae_cpu/compiler/flags_x86.h \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	uae_cpu/compiler/compemu_support.cpp \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	$(empty)
 
-@ARM64_JIT_FALSE@@USE_JIT_TRUE@am__append_20 = \
+@ARM64_JIT_FALSE@@USE_JIT_TRUE@am__append_19 = \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	uae_cpu/compiler/compstbla.cpp \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	uae_cpu/cpustbl_nf.cpp \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	uae_cpu/compiler/compemu1.cpp \
@@ -181,24 +180,25 @@ bin_PROGRAMS = aranym$(EXEEXT) $(am__EXEEXT_1)
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	uae_cpu/cpuemu8_nf.cpp \
 @ARM64_JIT_FALSE@@USE_JIT_TRUE@	$(empty)
 
-@ARM64_JIT_FALSE@@USE_JIT_FPU_TRUE@@USE_JIT_TRUE@am__append_21 = uae_cpu/compiler/compemu_fpp.cpp
-@FPU_IEEE_TRUE@am__append_22 = uae_cpu/fpu/fpu_ieee.cpp uae_cpu/fpu/fpu_ieee.h
-@FPU_X86_TRUE@am__append_23 = uae_cpu/fpu/fpu_x86.cpp uae_cpu/fpu/fpu_x86.h uae_cpu/fpu/fpu_x86_asm.h
-@FPU_UAE_TRUE@am__append_24 = uae_cpu/fpu/fpu_uae.cpp uae_cpu/fpu/fpu_uae.h
-@FPU_MPFR_TRUE@am__append_25 = uae_cpu/fpu/fpu_mpfr.cpp
-@NFCDROM_SUPPORT_TRUE@am__append_26 = natfeat/nfcdrom.cpp \
+@ARM64_JIT_FALSE@@USE_JIT_FPU_TRUE@@USE_JIT_TRUE@am__append_20 = uae_cpu/compiler/compemu_fpp.cpp
+@FPU_IEEE_TRUE@am__append_21 = uae_cpu/fpu/fpu_ieee.cpp uae_cpu/fpu/fpu_ieee.h
+@FPU_X86_TRUE@am__append_22 = uae_cpu/fpu/fpu_x86.cpp uae_cpu/fpu/fpu_x86.h uae_cpu/fpu/fpu_x86_asm.h
+@FPU_UAE_TRUE@am__append_23 = uae_cpu/fpu/fpu_uae.cpp uae_cpu/fpu/fpu_uae.h
+@FPU_MPFR_TRUE@am__append_24 = uae_cpu/fpu/fpu_mpfr.cpp
+@NFCDROM_SUPPORT_TRUE@am__append_25 = natfeat/nfcdrom.cpp \
 @NFCDROM_SUPPORT_TRUE@	natfeat/nfcdrom.h \
 @NFCDROM_SUPPORT_TRUE@	natfeat/nfcdrom_atari.h \
 @NFCDROM_SUPPORT_TRUE@	natfeat/nfcdrom_sdl.cpp \
 @NFCDROM_SUPPORT_TRUE@	natfeat/nfcdrom_sdl.h
-@NFCDROM_SUPPORT_TRUE@@OS_TYPE_linux_TRUE@am__append_27 = natfeat/nfcdrom_linux.cpp natfeat/nfcdrom_linux.h
-@NFCDROM_SUPPORT_TRUE@@OS_TYPE_cygwin_TRUE@am__append_28 = natfeat/nfcdrom_win32.cpp natfeat/nfcdrom_win32.h
-@NFCDROM_SUPPORT_TRUE@@OS_TYPE_mingw_TRUE@am__append_29 = natfeat/nfcdrom_win32.cpp natfeat/nfcdrom_win32.h
-@WANT_DSP_TRUE@am__append_30 = dsp_core.c dsp_cpu.c
-@WANT_DSP_DISASM_TRUE@@WANT_DSP_TRUE@am__append_31 = dsp_disasm.c
-@NFPCI_SUPPORT_TRUE@am__append_32 = natfeat/nfpci.cpp natfeat/nfpci.h
-@NFPCI_LINUX_SUPPORT_TRUE@am__append_33 = natfeat/nfpci_linux.cpp natfeat/nfpci_linux.h
-@ETHERNET_SUPPORT_TRUE@am__append_34 = natfeat/ethernet.cpp natfeat/ethernet.h
+@NFCDROM_SUPPORT_TRUE@@OS_TYPE_linux_TRUE@am__append_26 = natfeat/nfcdrom_linux.cpp natfeat/nfcdrom_linux.h
+@NFCDROM_SUPPORT_TRUE@@OS_TYPE_cygwin_TRUE@am__append_27 = natfeat/nfcdrom_win32.cpp natfeat/nfcdrom_win32.h
+@NFCDROM_SUPPORT_TRUE@@OS_TYPE_mingw_TRUE@am__append_28 = natfeat/nfcdrom_win32.cpp natfeat/nfcdrom_win32.h
+@WANT_DSP_TRUE@am__append_29 = dsp_core.c dsp_cpu.c
+@WANT_DSP_DISASM_TRUE@@WANT_DSP_TRUE@am__append_30 = dsp_disasm.c
+@NFPCI_SUPPORT_TRUE@am__append_31 = natfeat/nfpci.cpp natfeat/nfpci.h
+@NFPCI_LINUX_SUPPORT_TRUE@am__append_32 = natfeat/nfpci_linux.cpp natfeat/nfpci_linux.h
+@ETHERNET_SUPPORT_TRUE@am__append_33 = natfeat/ethernet.cpp natfeat/ethernet.h
+@ETHERNET_SUPPORT_TRUE@@HAVE_SLIRP_TRUE@am__append_34 = natfeat/ethernet_slirp.cpp natfeat/ethernet_slirp.h
 @HOSTFS_SUPPORT_TRUE@am__append_35 = natfeat/hostfs.cpp natfeat/hostfs.h
 @NFCLIPBRD_SUPPORT_TRUE@am__append_36 = natfeat/nfclipbrd.cpp natfeat/nfclipbrd.h natfeat/nfclipbrd_nfapi.h
 @NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_cygwin_TRUE@am__append_37 = Unix/cygwin/clipbrd_cygwin.cpp
@@ -257,7 +257,6 @@ mkinstalldirs = $(install_sh) -d
 CONFIG_HEADER = $(top_builddir)/config.h
 CONFIG_CLEAN_FILES =
 CONFIG_CLEAN_VPATH_FILES =
-@NEED_ARATAPIF_TRUE@am__EXEEXT_1 = aratapif$(EXEEXT)
 am__installdirs = "$(DESTDIR)$(bindir)" "$(DESTDIR)$(bindir)"
 PROGRAMS = $(bin_PROGRAMS)
 LIBRARIES = $(noinst_LIBRARIES)
@@ -335,30 +334,30 @@ am__aranym_SOURCES_DIST = Unix/sysdeps.h main.cpp download.cpp \
 	input.cpp joypads.cpp logo.cpp sdl_bmp.cpp md5.cpp mfp.cpp \
 	midi.cpp midi_file.cpp mmu.cpp ndebug.cpp ncr5380.cpp \
 	parallel.cpp parallel_file.cpp parallel_pipe.cpp \
-	parameters.cpp romdiff.cpp rtc.cpp serial.cpp scc.cpp \
-	shellparse.cpp tools.cpp videl.cpp videl_zoom.cpp yamaha.cpp \
-	natfeat/nf_base.cpp natfeat/nf_base.h natfeat/nf_objs.cpp \
-	natfeat/nf_objs.h natfeat/xhdi.cpp natfeat/xhdi.h \
-	natfeat/atari_rootsec.h natfeat/nfaudio.cpp natfeat/nfaudio.h \
-	natfeat/nfbootstrap.cpp natfeat/nfbootstrap.h \
-	natfeat/nf_basicset.cpp natfeat/nf_basicset.h \
-	natfeat/debugprintf.cpp natfeat/debugprintf.h \
-	natfeat/maptab.cpp natfeat/maptab.h natfeat/nf_scsidrv.cpp \
-	natfeat/nf_scsidrv.h natfeat/nf_hostexec.cpp \
-	natfeat/nf_hostexec.h natfeat/nf_config.cpp \
-	natfeat/nf_config.h uae_cpu/cpu_emulation.h \
-	uae_cpu/aranym_glue.cpp uae_cpu/memory.cpp \
-	uae_cpu/memory-uae.h uae_cpu/newcpu.cpp uae_cpu/newcpu.h \
-	uae_cpu/noflags.h uae_cpu/registers.h uae_cpu/spcflags.h \
-	uae_cpu/readcpua.cpp uae_cpu/readcpu.h uae_cpu/cpummu.cpp \
-	uae_cpu/cpummu.h uae_cpu/fpu/core.h uae_cpu/fpu/fpu.h \
-	uae_cpu/fpu/impl.h uae_cpu/fpu/types.h gui-sdl/sdlgui.cpp \
-	gui-sdl/sdlgui.h gui-sdl/sdlgui.rsc gui-sdl/sdlgui.rso \
-	gui-sdl/sdlgui.sdl gui-sdl/dialog.cpp gui-sdl/dialog.h \
-	gui-sdl/file.cpp gui-sdl/file.h gui-sdl/dlgMain.cpp \
-	gui-sdl/dlgMain.h gui-sdl/font.h gui-sdl/fontsmall.h \
-	gui-sdl/aranym.fnt gui-sdl/dlgAlert.cpp gui-sdl/dlgAlert.h \
-	gui-sdl/dlgDisk.cpp gui-sdl/dlgDisk.h \
+	parameters.cpp romdiff.cpp rtc.cpp run_program.cpp serial.cpp \
+	scc.cpp shellparse.cpp tools.cpp videl.cpp videl_zoom.cpp \
+	yamaha.cpp natfeat/nf_base.cpp natfeat/nf_base.h \
+	natfeat/nf_objs.cpp natfeat/nf_objs.h natfeat/xhdi.cpp \
+	natfeat/xhdi.h natfeat/atari_rootsec.h natfeat/nfaudio.cpp \
+	natfeat/nfaudio.h natfeat/nfbootstrap.cpp \
+	natfeat/nfbootstrap.h natfeat/nf_basicset.cpp \
+	natfeat/nf_basicset.h natfeat/debugprintf.cpp \
+	natfeat/debugprintf.h natfeat/maptab.cpp natfeat/maptab.h \
+	natfeat/nf_scsidrv.cpp natfeat/nf_scsidrv.h \
+	natfeat/nf_hostexec.cpp natfeat/nf_hostexec.h \
+	natfeat/nf_config.cpp natfeat/nf_config.h \
+	uae_cpu/cpu_emulation.h uae_cpu/aranym_glue.cpp \
+	uae_cpu/memory.cpp uae_cpu/memory-uae.h uae_cpu/newcpu.cpp \
+	uae_cpu/newcpu.h uae_cpu/noflags.h uae_cpu/registers.h \
+	uae_cpu/spcflags.h uae_cpu/readcpua.cpp uae_cpu/readcpu.h \
+	uae_cpu/cpummu.cpp uae_cpu/cpummu.h uae_cpu/fpu/core.h \
+	uae_cpu/fpu/fpu.h uae_cpu/fpu/impl.h uae_cpu/fpu/types.h \
+	gui-sdl/sdlgui.cpp gui-sdl/sdlgui.h gui-sdl/sdlgui.rsc \
+	gui-sdl/sdlgui.rso gui-sdl/sdlgui.sdl gui-sdl/dialog.cpp \
+	gui-sdl/dialog.h gui-sdl/file.cpp gui-sdl/file.h \
+	gui-sdl/dlgMain.cpp gui-sdl/dlgMain.h gui-sdl/font.h \
+	gui-sdl/fontsmall.h gui-sdl/aranym.fnt gui-sdl/dlgAlert.cpp \
+	gui-sdl/dlgAlert.h gui-sdl/dlgDisk.cpp gui-sdl/dlgDisk.h \
 	gui-sdl/dlgFileSelect.cpp gui-sdl/dlgFileSelect.h \
 	gui-sdl/dlgHostfs.cpp gui-sdl/dlgHostfs.h \
 	gui-sdl/dlgHotkeys.cpp gui-sdl/dlgHotkeys.h \
@@ -397,6 +396,7 @@ am__aranym_SOURCES_DIST = Unix/sysdeps.h main.cpp download.cpp \
 	natfeat/nfcdrom_win32.h dsp_core.c dsp_cpu.c dsp_disasm.c \
 	natfeat/nfpci.cpp natfeat/nfpci.h natfeat/nfpci_linux.cpp \
 	natfeat/nfpci_linux.h natfeat/ethernet.cpp natfeat/ethernet.h \
+	natfeat/ethernet_slirp.cpp natfeat/ethernet_slirp.h \
 	natfeat/hostfs.cpp natfeat/hostfs.h natfeat/nfclipbrd.cpp \
 	natfeat/nfclipbrd.h natfeat/nfclipbrd_nfapi.h \
 	Unix/cygwin/clipbrd_cygwin.cpp Unix/darwin/clipbrd_darwin.M \
@@ -484,46 +484,47 @@ am__aranym_SOURCES_DIST = Unix/sysdeps.h main.cpp download.cpp \
 @NFPCI_LINUX_SUPPORT_TRUE@am__objects_28 =  \
 @NFPCI_LINUX_SUPPORT_TRUE@	natfeat/nfpci_linux.$(OBJEXT)
 @ETHERNET_SUPPORT_TRUE@am__objects_29 = natfeat/ethernet.$(OBJEXT)
-@HOSTFS_SUPPORT_TRUE@am__objects_30 = natfeat/hostfs.$(OBJEXT)
-@NFCLIPBRD_SUPPORT_TRUE@am__objects_31 = natfeat/nfclipbrd.$(OBJEXT)
-@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_cygwin_TRUE@am__objects_32 = Unix/cygwin/clipbrd_cygwin.$(OBJEXT)
-@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_mingw_TRUE@am__objects_33 = Unix/cygwin/clipbrd_cygwin.$(OBJEXT)
-@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_mingw_FALSE@am__objects_34 = Unix/darwin/clipbrd_darwin.$(OBJEXT)
-@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_beos_TRUE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_FALSE@@OS_TYPE_mingw_FALSE@am__objects_35 = Unix/beos/clipbrd_beos.$(OBJEXT)
-@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_beos_FALSE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_FALSE@@OS_TYPE_mingw_FALSE@am__objects_36 = Unix/clipbrd_x11.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_linux_TRUE@am__objects_37 = Unix/linux/sigsegv_linux_x86.$(OBJEXT)
-@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_linux_TRUE@am__objects_38 = Unix/linux/sigsegv_linux_x86.$(OBJEXT)
-@CPU_TYPE_arm_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_linux_TRUE@am__objects_39 = Unix/linux/sigsegv_linux_arm.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_openbsd_TRUE@am__objects_40 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
-@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_openbsd_TRUE@am__objects_41 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_netbsd_TRUE@am__objects_42 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_freebsd_TRUE@am__objects_43 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
-@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_freebsd_TRUE@am__objects_44 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_darwin_TRUE@am__objects_45 = Unix/darwin/sigsegv_darwin_x86.$(OBJEXT)
-@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_darwin_TRUE@am__objects_46 = Unix/darwin/sigsegv_darwin_x86.$(OBJEXT) \
+@ETHERNET_SUPPORT_TRUE@@HAVE_SLIRP_TRUE@am__objects_30 = natfeat/ethernet_slirp.$(OBJEXT)
+@HOSTFS_SUPPORT_TRUE@am__objects_31 = natfeat/hostfs.$(OBJEXT)
+@NFCLIPBRD_SUPPORT_TRUE@am__objects_32 = natfeat/nfclipbrd.$(OBJEXT)
+@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_cygwin_TRUE@am__objects_33 = Unix/cygwin/clipbrd_cygwin.$(OBJEXT)
+@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_mingw_TRUE@am__objects_34 = Unix/cygwin/clipbrd_cygwin.$(OBJEXT)
+@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_TRUE@@OS_TYPE_mingw_FALSE@am__objects_35 = Unix/darwin/clipbrd_darwin.$(OBJEXT)
+@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_beos_TRUE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_FALSE@@OS_TYPE_mingw_FALSE@am__objects_36 = Unix/beos/clipbrd_beos.$(OBJEXT)
+@NFCLIPBRD_SUPPORT_TRUE@@OS_TYPE_beos_FALSE@@OS_TYPE_cygwin_FALSE@@OS_TYPE_darwin_FALSE@@OS_TYPE_mingw_FALSE@am__objects_37 = Unix/clipbrd_x11.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_linux_TRUE@am__objects_38 = Unix/linux/sigsegv_linux_x86.$(OBJEXT)
+@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_linux_TRUE@am__objects_39 = Unix/linux/sigsegv_linux_x86.$(OBJEXT)
+@CPU_TYPE_arm_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_linux_TRUE@am__objects_40 = Unix/linux/sigsegv_linux_arm.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_openbsd_TRUE@am__objects_41 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
+@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_openbsd_TRUE@am__objects_42 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_netbsd_TRUE@am__objects_43 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_freebsd_TRUE@am__objects_44 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
+@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_freebsd_TRUE@am__objects_45 = Unix/xbsd/sigsegv_xbsd.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_darwin_TRUE@am__objects_46 = Unix/darwin/sigsegv_darwin_x86.$(OBJEXT)
+@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_darwin_TRUE@am__objects_47 = Unix/darwin/sigsegv_darwin_x86.$(OBJEXT) \
 @CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_darwin_TRUE@	Unix/darwin/MachServer.$(OBJEXT) \
 @CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_darwin_TRUE@	Unix/darwin/MachUser.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_cygwin_TRUE@am__objects_47 = Unix/cygwin/sigsegv_cygwin.$(OBJEXT)
-@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_cygwin_TRUE@am__objects_48 = Unix/cygwin/sigsegv_cygwin.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_mingw_TRUE@am__objects_49 = Unix/cygwin/sigsegv_cygwin.$(OBJEXT)
-@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_mingw_TRUE@am__objects_50 = Unix/cygwin/sigsegv_cygwin.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_solaris_TRUE@am__objects_51 = Unix/solaris/sigsegv_solaris_x86.$(OBJEXT)
-@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_solaris_TRUE@am__objects_52 = Unix/solaris/sigsegv_solaris_x86.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_beos_TRUE@am__objects_53 = Unix/beos/sigsegv_beos_x86.$(OBJEXT)
-@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_beos_TRUE@am__objects_54 = Unix/beos/sigsegv_beos_x86.$(OBJEXT)
-@ENABLE_OPENGL_TRUE@am__objects_55 = dyngl.$(OBJEXT)
-@USBHOST_SUPPORT_TRUE@am__objects_56 = natfeat/usbhost.$(OBJEXT)
-@NFOSMESA_SUPPORT_TRUE@am__objects_57 = natfeat/nfosmesa.$(OBJEXT) \
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_cygwin_TRUE@am__objects_48 = Unix/cygwin/sigsegv_cygwin.$(OBJEXT)
+@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_cygwin_TRUE@am__objects_49 = Unix/cygwin/sigsegv_cygwin.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_mingw_TRUE@am__objects_50 = Unix/cygwin/sigsegv_cygwin.$(OBJEXT)
+@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_mingw_TRUE@am__objects_51 = Unix/cygwin/sigsegv_cygwin.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_solaris_TRUE@am__objects_52 = Unix/solaris/sigsegv_solaris_x86.$(OBJEXT)
+@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_solaris_TRUE@am__objects_53 = Unix/solaris/sigsegv_solaris_x86.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_beos_TRUE@am__objects_54 = Unix/beos/sigsegv_beos_x86.$(OBJEXT)
+@CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_beos_TRUE@am__objects_55 = Unix/beos/sigsegv_beos_x86.$(OBJEXT)
+@ENABLE_OPENGL_TRUE@am__objects_56 = dyngl.$(OBJEXT)
+@USBHOST_SUPPORT_TRUE@am__objects_57 = natfeat/usbhost.$(OBJEXT)
+@NFOSMESA_SUPPORT_TRUE@am__objects_58 = natfeat/nfosmesa.$(OBJEXT) \
 @NFOSMESA_SUPPORT_TRUE@	natfeat/osmesa_context.$(OBJEXT) \
 @NFOSMESA_SUPPORT_TRUE@	natfeat/nfosmesa_calls.$(OBJEXT) \
 @NFOSMESA_SUPPORT_TRUE@	natfeat/nfosmesa_init.$(OBJEXT)
-@NFJPEG_SUPPORT_TRUE@am__objects_58 = natfeat/nfjpeg.$(OBJEXT)
-@NFVDI_SUPPORT_TRUE@am__objects_59 = natfeat/nfvdi.$(OBJEXT) \
+@NFJPEG_SUPPORT_TRUE@am__objects_59 = natfeat/nfjpeg.$(OBJEXT)
+@NFVDI_SUPPORT_TRUE@am__objects_60 = natfeat/nfvdi.$(OBJEXT) \
 @NFVDI_SUPPORT_TRUE@	natfeat/nfvdi_soft.$(OBJEXT)
-@ENABLE_OPENGL_TRUE@@NFVDI_SUPPORT_TRUE@am__objects_60 = natfeat/nfvdi_opengl.$(OBJEXT)
-@CPU_TYPE_x86_TRUE@@ENABLE_PARALLELX86_TRUE@@OS_TYPE_linux_TRUE@am__objects_61 = parallel_x86.$(OBJEXT)
-@ENABLE_PARALLELPARPORT_TRUE@@OS_TYPE_linux_TRUE@am__objects_62 = parallel_parport.$(OBJEXT)
-@ENABLE_SERIALUNIX_TRUE@am__objects_63 = serial_port.$(OBJEXT)
+@ENABLE_OPENGL_TRUE@@NFVDI_SUPPORT_TRUE@am__objects_61 = natfeat/nfvdi_opengl.$(OBJEXT)
+@CPU_TYPE_x86_TRUE@@ENABLE_PARALLELX86_TRUE@@OS_TYPE_linux_TRUE@am__objects_62 = parallel_x86.$(OBJEXT)
+@ENABLE_PARALLELPARPORT_TRUE@@OS_TYPE_linux_TRUE@am__objects_63 = parallel_parport.$(OBJEXT)
+@ENABLE_SERIALUNIX_TRUE@am__objects_64 = serial_port.$(OBJEXT)
 am_aranym_OBJECTS = main.$(OBJEXT) download.$(OBJEXT) \
 	Unix/main_unix.$(OBJEXT) Unix/vm_alloc.$(OBJEXT) \
 	Unix/host_clock_unix.$(OBJEXT) Unix/vasprintf.$(OBJEXT) \
@@ -547,42 +548,40 @@ am_aranym_OBJECTS = main.$(OBJEXT) download.$(OBJEXT) \
 	ndebug.$(OBJEXT) ncr5380.$(OBJEXT) parallel.$(OBJEXT) \
 	parallel_file.$(OBJEXT) parallel_pipe.$(OBJEXT) \
 	parameters.$(OBJEXT) romdiff.$(OBJEXT) rtc.$(OBJEXT) \
-	serial.$(OBJEXT) scc.$(OBJEXT) shellparse.$(OBJEXT) \
-	tools.$(OBJEXT) videl.$(OBJEXT) videl_zoom.$(OBJEXT) \
-	yamaha.$(OBJEXT) natfeat/nf_base.$(OBJEXT) \
-	natfeat/nf_objs.$(OBJEXT) natfeat/xhdi.$(OBJEXT) \
-	natfeat/nfaudio.$(OBJEXT) natfeat/nfbootstrap.$(OBJEXT) \
-	natfeat/nf_basicset.$(OBJEXT) natfeat/debugprintf.$(OBJEXT) \
-	natfeat/maptab.$(OBJEXT) natfeat/nf_scsidrv.$(OBJEXT) \
-	natfeat/nf_hostexec.$(OBJEXT) natfeat/nf_config.$(OBJEXT) \
-	uae_cpu/aranym_glue.$(OBJEXT) uae_cpu/memory.$(OBJEXT) \
-	uae_cpu/newcpu.$(OBJEXT) uae_cpu/readcpua.$(OBJEXT) \
-	uae_cpu/cpummu.$(OBJEXT) $(am__objects_3) $(am__objects_4) \
-	$(am__objects_5) $(am__objects_6) $(am__objects_7) \
-	$(am__objects_8) $(am__objects_9) $(am__objects_10) \
-	$(am__objects_11) $(am__objects_12) $(am__objects_13) \
-	$(am__objects_14) $(am__objects_15) $(am__objects_16) \
-	$(am__objects_17) $(am__objects_18) $(am__objects_19) \
-	$(am__objects_20) $(am__objects_21) $(am__objects_22) \
-	$(am__objects_23) $(am__objects_24) $(am__objects_25) \
-	$(am__objects_26) $(am__objects_27) $(am__objects_28) \
-	$(am__objects_29) $(am__objects_30) $(am__objects_31) \
-	$(am__objects_32) $(am__objects_33) $(am__objects_34) \
-	$(am__objects_35) $(am__objects_36) $(am__objects_37) \
-	$(am__objects_38) $(am__objects_39) $(am__objects_40) \
-	$(am__objects_41) $(am__objects_42) $(am__objects_43) \
-	$(am__objects_44) $(am__objects_45) $(am__objects_46) \
-	$(am__objects_47) $(am__objects_48) $(am__objects_49) \
-	$(am__objects_50) $(am__objects_51) $(am__objects_52) \
-	$(am__objects_53) $(am__objects_54) $(am__objects_55) \
-	$(am__objects_56) $(am__objects_57) $(am__objects_58) \
-	$(am__objects_59) $(am__objects_60) $(am__objects_61) \
-	$(am__objects_62) $(am__objects_63)
+	run_program.$(OBJEXT) serial.$(OBJEXT) scc.$(OBJEXT) \
+	shellparse.$(OBJEXT) tools.$(OBJEXT) videl.$(OBJEXT) \
+	videl_zoom.$(OBJEXT) yamaha.$(OBJEXT) \
+	natfeat/nf_base.$(OBJEXT) natfeat/nf_objs.$(OBJEXT) \
+	natfeat/xhdi.$(OBJEXT) natfeat/nfaudio.$(OBJEXT) \
+	natfeat/nfbootstrap.$(OBJEXT) natfeat/nf_basicset.$(OBJEXT) \
+	natfeat/debugprintf.$(OBJEXT) natfeat/maptab.$(OBJEXT) \
+	natfeat/nf_scsidrv.$(OBJEXT) natfeat/nf_hostexec.$(OBJEXT) \
+	natfeat/nf_config.$(OBJEXT) uae_cpu/aranym_glue.$(OBJEXT) \
+	uae_cpu/memory.$(OBJEXT) uae_cpu/newcpu.$(OBJEXT) \
+	uae_cpu/readcpua.$(OBJEXT) uae_cpu/cpummu.$(OBJEXT) \
+	$(am__objects_3) $(am__objects_4) $(am__objects_5) \
+	$(am__objects_6) $(am__objects_7) $(am__objects_8) \
+	$(am__objects_9) $(am__objects_10) $(am__objects_11) \
+	$(am__objects_12) $(am__objects_13) $(am__objects_14) \
+	$(am__objects_15) $(am__objects_16) $(am__objects_17) \
+	$(am__objects_18) $(am__objects_19) $(am__objects_20) \
+	$(am__objects_21) $(am__objects_22) $(am__objects_23) \
+	$(am__objects_24) $(am__objects_25) $(am__objects_26) \
+	$(am__objects_27) $(am__objects_28) $(am__objects_29) \
+	$(am__objects_30) $(am__objects_31) $(am__objects_32) \
+	$(am__objects_33) $(am__objects_34) $(am__objects_35) \
+	$(am__objects_36) $(am__objects_37) $(am__objects_38) \
+	$(am__objects_39) $(am__objects_40) $(am__objects_41) \
+	$(am__objects_42) $(am__objects_43) $(am__objects_44) \
+	$(am__objects_45) $(am__objects_46) $(am__objects_47) \
+	$(am__objects_48) $(am__objects_49) $(am__objects_50) \
+	$(am__objects_51) $(am__objects_52) $(am__objects_53) \
+	$(am__objects_54) $(am__objects_55) $(am__objects_56) \
+	$(am__objects_57) $(am__objects_58) $(am__objects_59) \
+	$(am__objects_60) $(am__objects_61) $(am__objects_62) \
+	$(am__objects_63) $(am__objects_64)
 aranym_OBJECTS = $(am_aranym_OBJECTS)
-aranym_DEPENDENCIES = libaranym.a $(am__append_9) $(am__append_11)
-am_aratapif_OBJECTS = Unix/aratapif.$(OBJEXT)
-aratapif_OBJECTS = $(am_aratapif_OBJECTS)
-aratapif_LDADD = $(LDADD)
+aranym_DEPENDENCIES = libaranym.a $(am__append_8) $(am__append_10)
 am__vpath_adj_setup = srcdirstrip=`echo "$(srcdir)" | sed 's|.|.|g'`;
 am__vpath_adj = case $$p in \
     $(srcdir)/*) f=`echo "$$p" | sed "s|^$$srcdirstrip/||"`;; \
@@ -654,14 +653,14 @@ am__depfiles_remade = ./$(DEPDIR)/acia.Po ./$(DEPDIR)/acsifdc.Po \
 	./$(DEPDIR)/parallel.Po ./$(DEPDIR)/parallel_file.Po \
 	./$(DEPDIR)/parallel_parport.Po ./$(DEPDIR)/parallel_pipe.Po \
 	./$(DEPDIR)/parallel_x86.Po ./$(DEPDIR)/parameters.Po \
-	./$(DEPDIR)/romdiff.Po ./$(DEPDIR)/rtc.Po ./$(DEPDIR)/scc.Po \
+	./$(DEPDIR)/romdiff.Po ./$(DEPDIR)/rtc.Po \
+	./$(DEPDIR)/run_program.Po ./$(DEPDIR)/scc.Po \
 	./$(DEPDIR)/sdl_bmp.Po ./$(DEPDIR)/serial.Po \
 	./$(DEPDIR)/serial_port.Po ./$(DEPDIR)/shellparse.Po \
 	./$(DEPDIR)/tools.Po ./$(DEPDIR)/videl.Po \
 	./$(DEPDIR)/videl_zoom.Po ./$(DEPDIR)/yamaha.Po \
-	Unix/$(DEPDIR)/aratapif.Po Unix/$(DEPDIR)/clipbrd_x11.Po \
-	Unix/$(DEPDIR)/getopt.Po Unix/$(DEPDIR)/getopt1.Po \
-	Unix/$(DEPDIR)/getopt_init.Po \
+	Unix/$(DEPDIR)/clipbrd_x11.Po Unix/$(DEPDIR)/getopt.Po \
+	Unix/$(DEPDIR)/getopt1.Po Unix/$(DEPDIR)/getopt_init.Po \
 	Unix/$(DEPDIR)/host_clock_unix.Po \
 	Unix/$(DEPDIR)/host_filesys_unix.Po \
 	Unix/$(DEPDIR)/main_unix.Po Unix/$(DEPDIR)/parameters_unix.Po \
@@ -702,9 +701,10 @@ am__depfiles_remade = ./$(DEPDIR)/acia.Po ./$(DEPDIR)/acsifdc.Po \
 	gui-sdl/$(DEPDIR)/dlgPartition.Po gui-sdl/$(DEPDIR)/dlgUsb.Po \
 	gui-sdl/$(DEPDIR)/dlgVideo.Po gui-sdl/$(DEPDIR)/file.Po \
 	gui-sdl/$(DEPDIR)/sdlgui.Po natfeat/$(DEPDIR)/debugprintf.Po \
-	natfeat/$(DEPDIR)/ethernet.Po natfeat/$(DEPDIR)/hostfs.Po \
-	natfeat/$(DEPDIR)/maptab.Po natfeat/$(DEPDIR)/nf_base.Po \
-	natfeat/$(DEPDIR)/nf_basicset.Po \
+	natfeat/$(DEPDIR)/ethernet.Po \
+	natfeat/$(DEPDIR)/ethernet_slirp.Po \
+	natfeat/$(DEPDIR)/hostfs.Po natfeat/$(DEPDIR)/maptab.Po \
+	natfeat/$(DEPDIR)/nf_base.Po natfeat/$(DEPDIR)/nf_basicset.Po \
 	natfeat/$(DEPDIR)/nf_config.Po \
 	natfeat/$(DEPDIR)/nf_hostexec.Po natfeat/$(DEPDIR)/nf_objs.Po \
 	natfeat/$(DEPDIR)/nf_scsidrv.Po natfeat/$(DEPDIR)/nfaudio.Po \
@@ -806,9 +806,9 @@ AM_V_OBJCLD = $(am__v_OBJCLD_@AM_V@)
 am__v_OBJCLD_ = $(am__v_OBJCLD_@AM_DEFAULT_V@)
 am__v_OBJCLD_0 = @echo "  OBJCLD  " $@;
 am__v_OBJCLD_1 = 
-SOURCES = $(libaranym_a_SOURCES) $(aranym_SOURCES) $(aratapif_SOURCES)
+SOURCES = $(libaranym_a_SOURCES) $(aranym_SOURCES)
 DIST_SOURCES = $(am__libaranym_a_SOURCES_DIST) \
-	$(am__aranym_SOURCES_DIST) $(aratapif_SOURCES)
+	$(am__aranym_SOURCES_DIST)
 RECURSIVE_TARGETS = all-recursive check-recursive cscopelist-recursive \
 	ctags-recursive dvi-recursive html-recursive info-recursive \
 	install-data-recursive install-dvi-recursive \
@@ -936,7 +936,7 @@ JPEG_LIBS = @JPEG_LIBS@
 LDFLAGS = @LDFLAGS@
 LDFLAGS_FOR_BUILD = @LDFLAGS_FOR_BUILD@
 LIBOBJS = @LIBOBJS@
-LIBS = @LIBS@ $(SDL_LIBS) $(JPEG_LIBS) $(ZLIB_LIBS) $(DISASM_LIBS)
+LIBS = @LIBS@ $(SDL_LIBS) $(JPEG_LIBS) $(ZLIB_LIBS) $(DISASM_LIBS) $(SLIRP_LIBS)
 LIBUSB_CFLAGS = @LIBUSB_CFLAGS@
 LIBUSB_LIBS = @LIBUSB_LIBS@
 LTLIBOBJS = @LTLIBOBJS@
@@ -971,6 +971,8 @@ SDL_LIBS = @SDL_LIBS@
 SDL_STATIC_LIB = @SDL_STATIC_LIB@
 SET_MAKE = @SET_MAKE@
 SHELL = @SHELL@
+SLIRP_CFLAGS = @SLIRP_CFLAGS@
+SLIRP_LIBS = @SLIRP_LIBS@
 STRIP = @STRIP@
 TARGET = @TARGET@
 VERSION = @VERSION@
@@ -1039,7 +1041,7 @@ SUBDIRS = uae_cpu
 AM_CPPFLAGS = $(DEFINES) -I$(srcdir)/include -I$(srcdir)/Unix \
 	-I$(builddir) -I$(srcdir)/natfeat -I$(builddir)/uae_cpu \
 	-I$(srcdir)/uae_cpu $(am__append_1) $(am__append_2)
-CFLAGS_NOWARN = $(DBGSP) $(ARCHFLAGS) $(SDL_CFLAGS) $(ZLIB_CFLAGS) $(DISASM_CFLAGS)
+CFLAGS_NOWARN = $(DBGSP) $(ARCHFLAGS) $(SDL_CFLAGS) $(ZLIB_CFLAGS) $(DISASM_CFLAGS) $(SLIRP_CFLAGS)
 AM_CFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
 AM_CXXFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
 AM_OBJCFLAGS = $(CFLAGS_NOWARN) $(WFLAGS)
@@ -1088,8 +1090,8 @@ EXTRA_DIST = uae_cpu/fpu/exceptions.cpp uae_cpu/fpu/exceptions.h \
 	gui-osx/aranym.icns Unix/darwin/aranym.xcodeproj \
 	Unix/darwin/aranym.icns Unix/darwin/aranym2.icns \
 	Unix/darwin/busybee.icns Unix/darwin/busybee112-glossy.xcf \
-	Unix/darwin/aratapif.sh $(srcdir)/Unix/darwin/*.lproj \
-	Unix/darwin/Info.plist Unix/darwin/BUILDING_LEOPARD.txt \
+	$(srcdir)/Unix/darwin/*.lproj Unix/darwin/Info.plist \
+	Unix/darwin/BUILDING_LEOPARD.txt \
 	Unix/darwin/README_ethernet.txt disasm-main.cpp cdromtest.cpp \
 	$(empty) uae_cpu/compiler/arm64/SOURCE.json \
 	uae_cpu/compiler/arm64/aarch64.h \
@@ -1129,45 +1131,45 @@ aranym_SOURCES = Unix/sysdeps.h main.cpp download.cpp \
 	input.cpp joypads.cpp logo.cpp sdl_bmp.cpp md5.cpp mfp.cpp \
 	midi.cpp midi_file.cpp mmu.cpp ndebug.cpp ncr5380.cpp \
 	parallel.cpp parallel_file.cpp parallel_pipe.cpp \
-	parameters.cpp romdiff.cpp rtc.cpp serial.cpp scc.cpp \
-	shellparse.cpp tools.cpp videl.cpp videl_zoom.cpp yamaha.cpp \
-	natfeat/nf_base.cpp natfeat/nf_base.h natfeat/nf_objs.cpp \
-	natfeat/nf_objs.h natfeat/xhdi.cpp natfeat/xhdi.h \
-	natfeat/atari_rootsec.h natfeat/nfaudio.cpp natfeat/nfaudio.h \
-	natfeat/nfbootstrap.cpp natfeat/nfbootstrap.h \
-	natfeat/nf_basicset.cpp natfeat/nf_basicset.h \
-	natfeat/debugprintf.cpp natfeat/debugprintf.h \
-	natfeat/maptab.cpp natfeat/maptab.h natfeat/nf_scsidrv.cpp \
-	natfeat/nf_scsidrv.h natfeat/nf_hostexec.cpp \
-	natfeat/nf_hostexec.h natfeat/nf_config.cpp \
-	natfeat/nf_config.h uae_cpu/cpu_emulation.h \
-	uae_cpu/aranym_glue.cpp uae_cpu/memory.cpp \
-	uae_cpu/memory-uae.h uae_cpu/newcpu.cpp uae_cpu/newcpu.h \
-	uae_cpu/noflags.h uae_cpu/registers.h uae_cpu/spcflags.h \
-	uae_cpu/readcpua.cpp uae_cpu/readcpu.h uae_cpu/cpummu.cpp \
-	uae_cpu/cpummu.h uae_cpu/fpu/core.h uae_cpu/fpu/fpu.h \
-	uae_cpu/fpu/impl.h uae_cpu/fpu/types.h $(empty) \
-	$(am__append_4) $(am__append_5) $(am__append_6) \
-	$(am__append_7) $(am__append_8) $(am__append_10) \
-	$(am__append_12) $(am__append_13) $(am__append_14) \
-	$(am__append_15) $(am__append_16) $(am__append_17) \
-	$(am__append_19) $(am__append_21) $(am__append_22) \
-	$(am__append_23) $(am__append_24) $(am__append_25) \
-	$(am__append_26) $(am__append_27) $(am__append_28) \
-	$(am__append_29) $(am__append_30) $(am__append_31) \
-	$(am__append_32) $(am__append_33) $(am__append_34) \
-	$(am__append_35) $(am__append_36) $(am__append_37) \
-	$(am__append_38) $(am__append_39) $(am__append_40) \
-	$(am__append_41) $(am__append_42) $(am__append_43) \
-	$(am__append_44) $(am__append_45) $(am__append_46) \
-	$(am__append_47) $(am__append_48) $(am__append_49) \
-	$(am__append_50) $(am__append_51) $(am__append_52) \
-	$(am__append_53) $(am__append_54) $(am__append_55) \
-	$(am__append_56) $(am__append_57) $(am__append_58) \
-	$(am__append_59) $(am__append_60) $(am__append_61) \
-	$(am__append_62) $(am__append_63) $(am__append_64) \
-	$(am__append_65) $(am__append_66) $(am__append_67) \
-	$(am__append_68)
+	parameters.cpp romdiff.cpp rtc.cpp run_program.cpp serial.cpp \
+	scc.cpp shellparse.cpp tools.cpp videl.cpp videl_zoom.cpp \
+	yamaha.cpp natfeat/nf_base.cpp natfeat/nf_base.h \
+	natfeat/nf_objs.cpp natfeat/nf_objs.h natfeat/xhdi.cpp \
+	natfeat/xhdi.h natfeat/atari_rootsec.h natfeat/nfaudio.cpp \
+	natfeat/nfaudio.h natfeat/nfbootstrap.cpp \
+	natfeat/nfbootstrap.h natfeat/nf_basicset.cpp \
+	natfeat/nf_basicset.h natfeat/debugprintf.cpp \
+	natfeat/debugprintf.h natfeat/maptab.cpp natfeat/maptab.h \
+	natfeat/nf_scsidrv.cpp natfeat/nf_scsidrv.h \
+	natfeat/nf_hostexec.cpp natfeat/nf_hostexec.h \
+	natfeat/nf_config.cpp natfeat/nf_config.h \
+	uae_cpu/cpu_emulation.h uae_cpu/aranym_glue.cpp \
+	uae_cpu/memory.cpp uae_cpu/memory-uae.h uae_cpu/newcpu.cpp \
+	uae_cpu/newcpu.h uae_cpu/noflags.h uae_cpu/registers.h \
+	uae_cpu/spcflags.h uae_cpu/readcpua.cpp uae_cpu/readcpu.h \
+	uae_cpu/cpummu.cpp uae_cpu/cpummu.h uae_cpu/fpu/core.h \
+	uae_cpu/fpu/fpu.h uae_cpu/fpu/impl.h uae_cpu/fpu/types.h \
+	$(empty) $(am__append_3) $(am__append_4) $(am__append_5) \
+	$(am__append_6) $(am__append_7) $(am__append_9) \
+	$(am__append_11) $(am__append_12) $(am__append_13) \
+	$(am__append_14) $(am__append_15) $(am__append_16) \
+	$(am__append_18) $(am__append_20) $(am__append_21) \
+	$(am__append_22) $(am__append_23) $(am__append_24) \
+	$(am__append_25) $(am__append_26) $(am__append_27) \
+	$(am__append_28) $(am__append_29) $(am__append_30) \
+	$(am__append_31) $(am__append_32) $(am__append_33) \
+	$(am__append_34) $(am__append_35) $(am__append_36) \
+	$(am__append_37) $(am__append_38) $(am__append_39) \
+	$(am__append_40) $(am__append_41) $(am__append_42) \
+	$(am__append_43) $(am__append_44) $(am__append_45) \
+	$(am__append_46) $(am__append_47) $(am__append_48) \
+	$(am__append_49) $(am__append_50) $(am__append_51) \
+	$(am__append_52) $(am__append_53) $(am__append_54) \
+	$(am__append_55) $(am__append_56) $(am__append_57) \
+	$(am__append_58) $(am__append_59) $(am__append_60) \
+	$(am__append_61) $(am__append_62) $(am__append_63) \
+	$(am__append_64) $(am__append_65) $(am__append_66) \
+	$(am__append_67) $(am__append_68)
 
 #
 # put the objects of generated sources in a convenience library,
@@ -1178,16 +1180,15 @@ libaranym_a_SOURCES = uae_cpu/cpudefsa.cpp uae_cpu/cpustbla.cpp \
 	uae_cpu/cpufunctbla.cpp uae_cpu/cpuemu1.cpp \
 	uae_cpu/cpuemu2.cpp uae_cpu/cpuemu3.cpp uae_cpu/cpuemu4.cpp \
 	uae_cpu/cpuemu5.cpp uae_cpu/cpuemu6.cpp uae_cpu/cpuemu7.cpp \
-	uae_cpu/cpuemu8.cpp $(empty) $(am__append_18) $(am__append_20)
+	uae_cpu/cpuemu8.cpp $(empty) $(am__append_17) $(am__append_19)
 libaranym_a_CFLAGS = $(CFLAGS_NOWARN) $(CFLAGS_NOREDZONE)
 libaranym_a_CXXFLAGS = $(CFLAGS_NOWARN) $(CFLAGS_NOREDZONE)
-aranym_LDADD = libaranym.a $(am__append_9) $(am__append_11)
+aranym_LDADD = libaranym.a $(am__append_8) $(am__append_10)
 @CPU_TYPE_x86_64_TRUE@@CPU_TYPE_x86_FALSE@WIN32_RC_OBJS = aranym_rc_x86_64.o
 @CPU_TYPE_x86_TRUE@WIN32_RC_OBJS = aranym_rc_i386.o
 # MachServer.c and MachUser.c include these; generate them from the SDK's
 # mach_exc.defs with mig, as gen_machfiles.sh does for Xcode
 @CPU_TYPE_x86_64_TRUE@@EXTENDED_SIGSEGV_TRUE@@OS_TYPE_darwin_TRUE@BUILT_SOURCES = mach_excServer.c mach_excUser.c mach_exc.h
-aratapif_SOURCES = Unix/aratapif.c
 CLEANFILES = cdromtest$(EXEEXT) m68kdisasm$(EXEEXT) $(BUILT_SOURCES)
 all: $(BUILT_SOURCES)
 	$(MAKE) $(AM_MAKEFLAGS) all-recursive
@@ -1589,6 +1590,8 @@ natfeat/nfpci_linux.$(OBJEXT): natfeat/$(am__dirstamp) \
 	natfeat/$(DEPDIR)/$(am__dirstamp)
 natfeat/ethernet.$(OBJEXT): natfeat/$(am__dirstamp) \
 	natfeat/$(DEPDIR)/$(am__dirstamp)
+natfeat/ethernet_slirp.$(OBJEXT): natfeat/$(am__dirstamp) \
+	natfeat/$(DEPDIR)/$(am__dirstamp)
 natfeat/hostfs.$(OBJEXT): natfeat/$(am__dirstamp) \
 	natfeat/$(DEPDIR)/$(am__dirstamp)
 natfeat/nfclipbrd.$(OBJEXT): natfeat/$(am__dirstamp) \
@@ -1650,8 +1653,6 @@ natfeat/nfvdi_soft.$(OBJEXT): natfeat/$(am__dirstamp) \
 	natfeat/$(DEPDIR)/$(am__dirstamp)
 natfeat/nfvdi_opengl.$(OBJEXT): natfeat/$(am__dirstamp) \
 	natfeat/$(DEPDIR)/$(am__dirstamp)
-Unix/aratapif.$(OBJEXT): Unix/$(am__dirstamp) \
-	Unix/$(DEPDIR)/$(am__dirstamp)
 install-binSCRIPTS: $(bin_SCRIPTS)
 	@$(NORMAL_INSTALL)
 	@list='$(bin_SCRIPTS)'; test -n "$(bindir)" || list=; \
@@ -1770,6 +1771,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parameters.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/romdiff.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/rtc.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/run_program.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/scc.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/sdl_bmp.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/serial.Po@am__quote@ # am--include-marker
@@ -1779,7 +1781,6 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/videl.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/videl_zoom.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/yamaha.Po@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@Unix/$(DEPDIR)/aratapif.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@Unix/$(DEPDIR)/clipbrd_x11.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@Unix/$(DEPDIR)/getopt.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@Unix/$(DEPDIR)/getopt1.Po@am__quote@ # am--include-marker
@@ -1836,6 +1837,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@gui-sdl/$(DEPDIR)/sdlgui.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@natfeat/$(DEPDIR)/debugprintf.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@natfeat/$(DEPDIR)/ethernet.Po@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@natfeat/$(DEPDIR)/ethernet_slirp.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@natfeat/$(DEPDIR)/hostfs.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@natfeat/$(DEPDIR)/maptab.Po@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@natfeat/$(DEPDIR)/nf_base.Po@am__quote@ # am--include-marker
@@ -2694,6 +2696,7 @@ distclean: distclean-recursive
 	-rm -f ./$(DEPDIR)/parameters.Po
 	-rm -f ./$(DEPDIR)/romdiff.Po
 	-rm -f ./$(DEPDIR)/rtc.Po
+	-rm -f ./$(DEPDIR)/run_program.Po
 	-rm -f ./$(DEPDIR)/scc.Po
 	-rm -f ./$(DEPDIR)/sdl_bmp.Po
 	-rm -f ./$(DEPDIR)/serial.Po
@@ -2703,7 +2706,6 @@ distclean: distclean-recursive
 	-rm -f ./$(DEPDIR)/videl.Po
 	-rm -f ./$(DEPDIR)/videl_zoom.Po
 	-rm -f ./$(DEPDIR)/yamaha.Po
-	-rm -f Unix/$(DEPDIR)/aratapif.Po
 	-rm -f Unix/$(DEPDIR)/clipbrd_x11.Po
 	-rm -f Unix/$(DEPDIR)/getopt.Po
 	-rm -f Unix/$(DEPDIR)/getopt1.Po
@@ -2760,6 +2762,7 @@ distclean: distclean-recursive
 	-rm -f gui-sdl/$(DEPDIR)/sdlgui.Po
 	-rm -f natfeat/$(DEPDIR)/debugprintf.Po
 	-rm -f natfeat/$(DEPDIR)/ethernet.Po
+	-rm -f natfeat/$(DEPDIR)/ethernet_slirp.Po
 	-rm -f natfeat/$(DEPDIR)/hostfs.Po
 	-rm -f natfeat/$(DEPDIR)/maptab.Po
 	-rm -f natfeat/$(DEPDIR)/nf_base.Po
@@ -2936,6 +2939,7 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f ./$(DEPDIR)/parameters.Po
 	-rm -f ./$(DEPDIR)/romdiff.Po
 	-rm -f ./$(DEPDIR)/rtc.Po
+	-rm -f ./$(DEPDIR)/run_program.Po
 	-rm -f ./$(DEPDIR)/scc.Po
 	-rm -f ./$(DEPDIR)/sdl_bmp.Po
 	-rm -f ./$(DEPDIR)/serial.Po
@@ -2945,7 +2949,6 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f ./$(DEPDIR)/videl.Po
 	-rm -f ./$(DEPDIR)/videl_zoom.Po
 	-rm -f ./$(DEPDIR)/yamaha.Po
-	-rm -f Unix/$(DEPDIR)/aratapif.Po
 	-rm -f Unix/$(DEPDIR)/clipbrd_x11.Po
 	-rm -f Unix/$(DEPDIR)/getopt.Po
 	-rm -f Unix/$(DEPDIR)/getopt1.Po
@@ -3002,6 +3005,7 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f gui-sdl/$(DEPDIR)/sdlgui.Po
 	-rm -f natfeat/$(DEPDIR)/debugprintf.Po
 	-rm -f natfeat/$(DEPDIR)/ethernet.Po
+	-rm -f natfeat/$(DEPDIR)/ethernet_slirp.Po
 	-rm -f natfeat/$(DEPDIR)/hostfs.Po
 	-rm -f natfeat/$(DEPDIR)/maptab.Po
 	-rm -f natfeat/$(DEPDIR)/nf_base.Po
@@ -3145,15 +3149,6 @@ aranym$(EXEEXT): $(aranym_OBJECTS) $(SDL_STATIC_LIB) $(aranym_DEPENDENCIES) $(EX
 @OS_TYPE_beos_TRUE@		-app $$major $$minor $$micro d 0 \
 @OS_TYPE_beos_TRUE@		-short "$(APP) $(PACKAGE_VERSION)" \
 @OS_TYPE_beos_TRUE@		-long "$(APP) $(PACKAGE_VERSION)"
-	rm -f ../$@
-	cp $@ ../$@
-
-# previously, the executables where built in the top level
-# directory, and some external build scripts (e.g. rpm) excpect
-# them there. Remove this copy once the scripts have been updated
-aratapif$(EXEEXT): $(aratapif_OBJECTS) $(aratapif_DEPENDENCIES) $(EXTRA_aratapif_DEPENDENCIES) 
-	@rm -f $@
-	$(AM_V_CCLD)$(LINK) $(aratapif_OBJECTS) $(aratapif_LDADD) $(LIBS)
 	rm -f ../$@
 	cp $@ ../$@
 

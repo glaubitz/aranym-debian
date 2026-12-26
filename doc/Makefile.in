@@ -87,7 +87,6 @@ PRE_UNINSTALL = :
 POST_UNINSTALL = :
 build_triplet = @build@
 host_triplet = @host@
-@NEED_ARATAPIF_TRUE@am__append_1 = aratapif.1
 subdir = doc
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/m4/ax_prog_cc_for_build.m4 \
@@ -252,6 +251,8 @@ SDL_LIBS = @SDL_LIBS@
 SDL_STATIC_LIB = @SDL_STATIC_LIB@
 SET_MAKE = @SET_MAKE@
 SHELL = @SHELL@
+SLIRP_CFLAGS = @SLIRP_CFLAGS@
+SLIRP_LIBS = @SLIRP_LIBS@
 STRIP = @STRIP@
 TARGET = @TARGET@
 VERSION = @VERSION@
@@ -317,8 +318,8 @@ top_build_prefix = @top_build_prefix@
 top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 man1dir = $(mandir)/man1
-man1_MANS = aranym.1 aranym-mmu.1 aranym-jit.1 $(am__append_1)
-EXTRA_DIST = aranym.1 aranym-mmu.1 aranym-jit.1 aratapif.1 config keymap emulop.txt hguide.txt
+man1_MANS = aranym.1 aranym-mmu.1 aranym-jit.1
+EXTRA_DIST = aranym.1 aranym-mmu.1 aranym-jit.1 config keymap emulop.txt hguide.txt
 all: all-am
 
 .SUFFIXES:

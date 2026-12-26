@@ -688,7 +688,7 @@ int m68k_move2c (int regno, uae_u32 *regp)
 	 case 1: regs.dfc = *regp & 7; break;
 	 case 2: regs.cacr = *regp & 0x80008000;
 #ifdef USE_JIT
-		 set_cache_state(regs.cacr & 0x8000);
+		 set_cache_state((regs.cacr & 0x8000) != 0);
 		 if (*regp & 0x08) {	/* Just to be on the safe side */
 #if defined(CPU_aarch64)
 			flush_icache(0);
@@ -1048,6 +1048,11 @@ void m68k_reset (void)
     // Cache
     regs.cacr = 0;
     regs.caar = 0;
+#ifdef USE_JIT
+    /* the instruction cache is off now: drop the translated code, as a
+       MOVEC to CACR would */
+    set_cache_state(0);
+#endif
 #ifdef FLIGHT_RECORDER
 	log_ptr = 0;
 	memset(frlog, 0, sizeof(frlog));
@@ -1097,21 +1102,16 @@ static void restore_regs(struct M68kRegisters &r)
 	MakeFromSR();
 }
 
-void m68k_emulop(uae_u32 opcode)
+/* Returns false when the EmulOp did not complete: it raised an exception,
+   reset the CPU or quit, and the PC must not be moved past the EMULOP. */
+bool m68k_emulop(uae_u32 opcode)
 {
 	struct M68kRegisters r;
 	save_regs(r);
-	if (EmulOp(opcode, &r))
-		restore_regs(r);
-}
-
-bool m68k_emulop_checked(uae_u32 opcode)
-{
-    M68kRegisters r;
-    save_regs(r);
-    const bool completed=EmulOp(opcode,&r);
-    if(completed) restore_regs(r);
-    return completed;
+	if (!EmulOp(opcode, &r))
+		return false;
+	restore_regs(r);
+	return true;
 }
 
 void m68k_natfeat_id(void)
@@ -1141,119 +1141,9 @@ void m68k_natfeat_call(void)
 	restore_regs(r);
 }
 
-static int m68k_call(uae_u32 pc)
-{
-	VOLATILE int exc = 0;
-	m68k_setpc(pc);
-    TRY(prb) {
-#ifdef USE_JIT
-		if (bx_options.jit.jit) {
-			exec_nostats();
-			//			m68k_do_compile_execute();
-			// The above call to m68k_do_compile_execute fails with BadAccess in sigsegv_handler (MAC, if it is executed after the first compile_block)
-			// (NULL pointer to addr_instr).
-			// Call exec_nostats avoids calling compile_block, because stack modification is only temporary
-			// which will fill up compile cache with BOGUS data.
-			// we can call exec_nostats directly, do our code, and return back here.
-		}
-		else
-#endif
-			m68k_do_execute();
-    }
-    CATCH(prb) {
-    	exc = int(prb);
-    }
-    return exc;
-}
-
-static uae_u32 m68k_alloca(int size)
-{
-	uae_u32 sp = (m68k_areg(regs, 7) - size) & ~1;
-	m68k_areg(regs, 7) = sp;
-	if ((regs.sr & 0x2000) == 0)
-		regs.usp = sp;
-	else if ((regs.sr & 0x1000) != 0)
-		regs.msp = sp;
-	else
-		regs.isp = sp;
-	return sp;
-}
-
-uae_u32 linea68000(volatile uae_u16 opcode)
-{
-	sigjmp_buf jmp;
-	struct M68kRegisters r;
-	volatile uae_u32 abase = 0;
-	
-	SAVE_EXCEPTION;
-	save_regs(r);
-
-	const int sz = 8 + sizeof(void *);
-	volatile uae_u32 sp = 0;
-	uae_u32 backup[(sz + 3) / 4];
-
-	if (sigsetjmp(jmp, 1) == 0)
-	{
-		void *p = jmp;
-		uae_u8 *sp_p;
-		int exc;
-		
-		sp = m68k_alloca(sz);
-		memcpy(backup, phys_get_real_address(sp), sz);
-
-		WriteHWMemInt16(sp, opcode);
-		WriteHWMemInt16(sp + 2, 0xa0ff);
-		WriteHWMemInt32(sp + 4, 13);
-		sp_p = phys_get_real_address(sp + 8);
-		*((void **)sp_p) = p;
-		if ((exc = m68k_call(sp)) != 0)
-		{
-			panicbug("exception %d in LINEA", exc);
-			m68k_dreg(regs, 0) = 0;
-		}
-	} else
-	{
-		abase = m68k_dreg(regs, 0);
-	}
-
-	if (sp)	{
-		memcpy(phys_get_real_address(sp), backup, sz);
-	}
-	restore_regs(r);
-	m68k_setpc(r.pc);
-    RESTORE_EXCEPTION;
-	return abase;
-}
-
-
-static void rts68000()
-{
-	uae_u32 SP = m68k_getpc() + 6;
-	sigjmp_buf *p;
-	uae_u8 *sp_p = phys_get_real_address(SP);
-	
-	p = (sigjmp_buf *)(*((void **)sp_p));
-	SP += sizeof(void *);
-	m68k_areg(regs, 7) = SP;
-	siglongjmp(*p, 1);
-}
-
 void REGPARAM2 op_illg (uae_u32 opcode)
 {
-	uaecptr pc = m68k_getpc ();
-
 	if ((opcode & 0xF000) == 0xA000) {
-		if (opcode == 0xa0ff)
-		{
-			uae_u32 call = ReadHWMemInt32(pc + 2);
-			switch (call)
-			{
-			case 13:
-				rts68000();
-				return;
-			}
-			m68k_setpc(pc + 6);
-		}
 		Exception(0xA,0);
 		return;
 	}
@@ -1263,7 +1153,7 @@ void REGPARAM2 op_illg (uae_u32 opcode)
 		return;
 	}
 
-	D(bug("Illegal instruction: %04x at %08x", opcode, pc));
+	D(bug("Illegal instruction: %04x at %08x", opcode, m68k_getpc ()));
 #if defined(USE_JIT) && defined(JIT_DEBUG)
 	compiler_dumpstate();
 #endif
@@ -1447,11 +1337,11 @@ int m68k_do_specialties(void)
 	return 0;
 }
 
-void m68k_do_execute (void)
+/* execute one instruction in the interpreter */
+static inline void m68k_do_execute_one (void)
 {
     uae_u32 pc;
     uae_u32 opcode;
-    for (;;) {
 	regs.fault_pc = pc = m68k_getpc();
 #ifdef FULL_HISTORY
 #ifdef NEED_TO_DEBUG_BADLY
@@ -1484,13 +1374,28 @@ void m68k_do_execute (void)
 	(*cpufunctbl[opcode])(opcode);
 	cpu_check_ticks();
 	regs.fault_pc = m68k_getpc();
+}
 
+void m68k_do_execute (void)
+{
+    for (;;) {
+	m68k_do_execute_one();
 	if (SPCFLAGS_TEST(SPCFLAG_ALL_BUT_EXEC_RETURN)) {
 		if (m68k_do_specialties())
 			return;
 	}
     }
 }
+
+#ifdef USE_JIT
+/* for the JIT: in trace mode the instructions run one at a time, so that
+   the trace exception comes after the first one, not after a whole
+   translated block */
+void m68k_do_execute_traced (void)
+{
+	m68k_do_execute_one();
+}
+#endif
 
 void m68k_execute (void)
 {

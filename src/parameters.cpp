@@ -38,6 +38,7 @@
 #include "main.h"
 #include "nf_objs.h"
 #include "nf_config.h"
+#include "run_program.h"
 
 #define DEBUG 0
 #include "debug.h"
@@ -174,10 +175,18 @@ uintptr fixed_memory_offset = FMEMORY;
 static char config_file[512];
 
 #if !defined(XIF_HOST_IP) && !defined(XIF_ATARI_IP) && !defined(XIF_NETMASK)
-# define XIF_TYPE	"ptp"
-# define XIF_TUNNEL	"tap0"
-# define XIF_HOST_IP	"192.168.0.1"
-# define XIF_ATARI_IP	"192.168.0.2"
+# ifdef HAVE_SLIRP
+// user-mode networking works without any setup or root rights
+#  define XIF_TYPE	"slirp"
+#  define XIF_TUNNEL	""
+#  define XIF_HOST_IP	"10.0.2.2"
+#  define XIF_ATARI_IP	"10.0.2.15"
+# else
+#  define XIF_TYPE	"ptp"
+#  define XIF_TUNNEL	"tap0"
+#  define XIF_HOST_IP	"192.168.0.1"
+#  define XIF_ATARI_IP	"192.168.0.2"
+# endif
 # define XIF_NETMASK	"255.255.255.0"
 # define XIF_MAC_ADDR	"00:41:45:54:48:30"		// just made up from \0AETH0
 #endif
@@ -782,6 +791,7 @@ static void preset_tos()
   bx_options.tos.redirect_CON = false;
   bx_options.tos.cookie_mch = 0x00050000; // ARAnyM
   bx_options.tos.cookie_akp = -1;
+  bx_options.tos.no_boot_delay = false;
 }
 
 static void postload_tos()
@@ -1094,6 +1104,7 @@ static void presave_arafs()
 	{ "AtariIP", String_Tag, &Eth->ip_atari, sizeof(Eth->ip_atari), 0}, \
 	{ "Netmask", String_Tag, &Eth->netmask, sizeof(Eth->netmask), 0}, \
 	{ "MAC", String_Tag, &Eth->mac_addr, sizeof(Eth->mac_addr), 0}, \
+	{ "Forward", String_Tag, &Eth->forward, sizeof(Eth->forward), 0}, \
 	{ NULL , Error_Tag, NULL, 0, 0 } \
 }
 
@@ -1118,6 +1129,7 @@ static void preset_ethernet()
 	safe_strncpy(ETH(0, ip_atari), XIF_ATARI_IP, sizeof(ETH(0, ip_atari)));
 	safe_strncpy(ETH(0, netmask), XIF_NETMASK, sizeof(ETH(0, netmask)));
 	safe_strncpy(ETH(0, mac_addr), XIF_MAC_ADDR, sizeof(ETH(0, mac_addr)));
+	*ETH(0, forward) = '\0';
 
 	// ETH[1] - ETH[MAX_ETH] are empty by default
 	for(int i=1; i<MAX_ETH; i++) {
@@ -1127,6 +1139,7 @@ static void preset_ethernet()
 		*ETH(i, ip_atari) = '\0';
 		*ETH(i, netmask) = '\0';
 		*ETH(i, mac_addr) = '\0';
+		*ETH(i, forward) = '\0';
 	}
 }
 
@@ -1675,8 +1688,10 @@ const struct Config_Section *getConfigSections(void)
 
 /*************************************************************************/
 static void usage (int status) {
-  printf ("Usage: %s [OPTIONS]\n", program_name);
+  printf ("Usage: %s [OPTIONS] [FILE]\n", program_name);
   printf ("\
+Start FILE after booting: an Atari program, a ZIP archive with one, or a floppy image.\n\
+\n\
 Options:\n\
   -a, --floppy NAME               floppy image file NAME\n\
   -e, --emutos                    boot EmuTOS\n\
@@ -2171,7 +2186,71 @@ bool loadSettings(const char *cfg_file) {
 	return ret;
 }
 
+/*
+ * Options changed for running the program from the command line. They are
+ * not supposed to be saved to the config file.
+ */
+static struct {
+	char floppy_path[sizeof(bx_options.floppy.path)];
+	char bootstrap_path[sizeof(bx_options.bootstrap_path)];
+	char bootdrive;
+} program_options, user_options;
+static bool running_program = false;
+
+static bool runProgram(const char *filename)
+{
+	std::string error;
+	std::string image = prepareProgramFloppy(filename, getBootVideoMode(), error);
+	if (error.empty() && image.size() >= sizeof(program_options.floppy_path))
+		error = "the path is too long";
+	if (!error.empty()) {
+		panicbug("Cannot run '%s': %s", filename, error.c_str());
+		return false;
+	}
+
+	strcpy(user_options.floppy_path, bx_options.floppy.path);
+	strcpy(user_options.bootstrap_path, bx_options.bootstrap_path);
+	user_options.bootdrive = bx_options.bootdrive;
+
+	// boot from the floppy, and don't let EmuTOS load FreeMiNT instead
+	strcpy(program_options.floppy_path, image.c_str());
+	strcpy(program_options.bootstrap_path, "");
+	program_options.bootdrive = 'A';
+
+	strcpy(bx_options.floppy.path, program_options.floppy_path);
+	strcpy(bx_options.bootstrap_path, program_options.bootstrap_path);
+	bx_options.bootdrive = program_options.bootdrive;
+
+	// don't wait for hard disks that TOS is not going to boot from
+	bx_options.tos.no_boot_delay = true;
+	running_program = true;
+	return true;
+}
+
+static bool writeSettings(const char *fs);
+
 bool saveSettings(const char *fs)
+{
+	if (!running_program)
+		return writeSettings(fs);
+
+	// save the original values of those options the user has not changed
+	bool floppy = strcmp(bx_options.floppy.path, program_options.floppy_path) == 0;
+	bool bootstrap = strcmp(bx_options.bootstrap_path, program_options.bootstrap_path) == 0;
+	bool bootdrive = bx_options.bootdrive == program_options.bootdrive;
+	if (floppy) strcpy(bx_options.floppy.path, user_options.floppy_path);
+	if (bootstrap) strcpy(bx_options.bootstrap_path, user_options.bootstrap_path);
+	if (bootdrive) bx_options.bootdrive = user_options.bootdrive;
+
+	bool ret = writeSettings(fs);
+
+	if (floppy) strcpy(bx_options.floppy.path, program_options.floppy_path);
+	if (bootstrap) strcpy(bx_options.bootstrap_path, program_options.bootstrap_path);
+	if (bootdrive) bx_options.bootdrive = program_options.bootdrive;
+	return ret;
+}
+
+static bool writeSettings(const char *fs)
 {
 	presave_cfg();
 
@@ -2293,13 +2372,22 @@ bool decode_switches(int argc, char **argv)
 	early_cmdline_check(argc, argv);
 	preset_cfg();
 	decode_ini_file(config_file);
-	process_cmdline(argc, argv);
+	int file = process_cmdline(argc, argv);
 	postload_cfg();
 
 	if (saveConfigFile) {
 		D(bug("Storing configuration to file '%s'", config_file));
 		if (saveSettings(config_file))
 			loadSettings(config_file);
+	}
+
+	if (file < argc) {
+		if (file + 1 < argc) {
+			panicbug("Only one file can be run");
+			return false;
+		}
+		if (!runProgram(argv[file]))
+			return false;
 	}
 
 	return true;

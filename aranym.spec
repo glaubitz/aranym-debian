@@ -1,6 +1,6 @@
 # generic defines used by all distributions.
 #
-%define ver                     2.1.0
+%define ver                     2.3.0
 %define aver                    1-19-c2e
 
 #
@@ -281,6 +281,10 @@ BuildRequires:                          zlib-devel >= 1.2.3
 BuildRequires:                          libjpeg8-devel >= 8.0.0
 BuildRequires:                          mpfr-devel >= 3.0.0
 BuildRequires:                          libusb-1_0-devel >= 1.0.0
+# libslirp 4.6 or newer for Type = slirp networking (configure finds it)
+%if 0%{?suse_version} > 1500 || 0%{?sle_version} >= 150500
+BuildRequires:                          pkgconfig(slirp) >= 4.6
+%endif
 BuildRequires:                          update-desktop-files
 BuildRequires:                          make
 BuildRequires:                          automake
@@ -316,6 +320,10 @@ BuildRequires:                          libSDL-devel >= 1.2.12
 BuildRequires:                          libzlib-devel >= 1.2.3
 BuildRequires:                          libmpfr-devel >= 3.0.0
 BuildRequires:                          libusb1-devel >= 1.0.0
+# libslirp 4.6 or newer for Type = slirp networking (configure finds it)
+%if 0%{?mageia} >= 9
+BuildRequires:                          pkgconfig(slirp) >= 4.6
+%endif
 BuildRequires:                          jpeg8-devel >= 1.0.0
 BuildRequires:                          mpfr-devel >= 3.0.0
 BuildRequires:                          make
@@ -334,6 +342,10 @@ BuildRequires:                          zlib-devel >= 1.2.3
 BuildRequires:                          libjpeg-turbo-devel >= 1.0.0
 BuildRequires:                          mpfr-devel >= 3.0.0
 BuildRequires:                          libusb1-devel >= 1.0.0
+# libslirp 4.6 or newer for Type = slirp networking (configure finds it)
+%if 0%{?fedora} >= 36 || 0%{?fedora_version} >= 36
+BuildRequires:                          pkgconfig(slirp) >= 4.6
+%endif
 BuildRequires:                          unzip
 %endif
 
@@ -454,10 +466,6 @@ mkdir -p %{buildroot}/%{_datadir}/aranym
 make install DESTDIR=%{buildroot}
 install -m 755 aranym-mmu %{buildroot}%{_bindir}
 
-# should be 4755 but build fails due to SUID bit set
-#
-install -m 755 aratapif %{buildroot}%{_bindir}
-
 %ifarch %ix86 x86_64 %arm
 install -m 755 aranym-jit %{buildroot}%{_bindir}
 %endif
@@ -552,7 +560,6 @@ install -m 644 contrib/%{name}-mmu.desktop %{buildroot}%{_datadir}/applications/
 %files
 %defattr(-,root,root)
 %{_mandir}/man1/%{name}.1*
-%{_mandir}/man1/aratapif.1*
 %{_datadir}/%{name}
 %{_docdir}/%{name}
 %{_icondir}/32x32/apps/%{name}.png
@@ -565,7 +572,6 @@ install -m 644 contrib/%{name}-mmu.desktop %{buildroot}%{_datadir}/applications/
 %{_icondir}/48x48/apps/%{name}-jit.png
 %{_pixmapdir}/%{name}-jit.png
 %{_datadir}/applications/*%{name}.desktop
-%{_bindir}/aratapif
 %{_bindir}/aranym
 
 
@@ -583,6 +589,15 @@ install -m 644 contrib/%{name}-mmu.desktop %{buildroot}%{_datadir}/applications/
 
 
 %changelog
+* Sat Dec 26 2026 Petr Stehlik <pstehlik@sophics.cz> 2.3.0
+New ARAnyM release.
+
+* Fri Dec 25 2026 Petr Stehlik <pstehlik@sophics.cz> 2.2.1
+New ARAnyM release.
+
+* Fri Dec 25 2026 Petr Stehlik <pstehlik@sophics.cz> 2.2.0
+New ARAnyM release.
+
 * Sat Dec 12 2026 Petr Stehlik <pstehlik@sophics.cz> 2.1.0
 New ARAnyM release.
 

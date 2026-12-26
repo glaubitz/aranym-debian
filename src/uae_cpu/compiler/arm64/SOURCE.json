@@ -11,7 +11,7 @@
     "codegen_arm64.cpp": {
       "upstream_path": "src/jit/arm/codegen_arm64.cpp",
       "upstream_sha256": "43cceef7b912f28d01efe9a5d18fd9cbc9f54a0453246d9be3883592f637b53f",
-      "integrated_sha256": "b072b97684d52019c2f4ff92f9ed4908d85c105acec4d866a693abfe51d36a40"
+      "integrated_sha256": "73cc42711ea0b6210f96ec79b64465b2fb65b3e45cdc4b2a1e888ec05c1589d6"
     },
     "codegen_arm64.h": {
       "upstream_path": "src/jit/arm/codegen_arm64.h",
@@ -26,7 +26,7 @@
     "compemu_arm.h": {
       "upstream_path": "src/jit/arm/compemu_arm.h",
       "upstream_sha256": "eea9fd95b4faa5dd6d945cfaffc49495fa3f848c6355b804ebe5df0ed8455ee5",
-      "integrated_sha256": "25e742cabca84484bac2292d85a1e63f22fa4865f1f8b4f097ce722076e5eb98"
+      "integrated_sha256": "60dc78b987fbb83e265a73035020db40f8a00b50b4a1440b2576d6e27ab41cc2"
     },
     "compemu_fpp_arm.cpp": {
       "upstream_path": "src/jit/arm/compemu_fpp_arm.cpp",
@@ -56,7 +56,7 @@
     "compemu_support_arm.cpp": {
       "upstream_path": "src/jit/arm/compemu_support_arm.cpp",
       "upstream_sha256": "b697188dcb3d4df9a7959f93d3c03942a2c8b273a793b438cfd7d0ae22391ad6",
-      "integrated_sha256": "f1037e0f9c5e60238da24c4a4d26b13a994e8090839e593b31dde95be53a4d74"
+      "integrated_sha256": "7f2567faddbf1bec220a1f9cf34e388623e7df1295e83cd513a5c9ae16a904a9"
     },
     "compstbl_arm.cpp": {
       "upstream_path": "src/jit/arm/compstbl_arm.cpp",

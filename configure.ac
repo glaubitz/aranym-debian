@@ -242,6 +242,7 @@ AC_ARG_ENABLE(arm64-jit,
 AC_ARG_ENABLE(jit-debug,       [AS_HELP_STRING([--enable-jit-debug],[activate native code disassemblers (default=no)])], [WANT_JIT_DEBUG=$enableval], [WANT_JIT_DEBUG=no])
 
 AC_ARG_ENABLE(ethernet,        [AS_HELP_STRING([--enable-ethernet],[enable ethernet card emulation (default=yes)])], [WANT_ETHERNET=$enableval], [WANT_ETHERNET=yes])
+AC_ARG_ENABLE(slirp,           [AS_HELP_STRING([--enable-slirp],[enable user-mode (SLIRP) networking with libslirp (default=auto)])], [WANT_SLIRP=$enableval], [WANT_SLIRP=auto])
 
 AC_ARG_ENABLE(bpf-ethernet,    [AS_HELP_STRING([--enable-bpf-ethernet],[enable ethernet card emulation using BPF (default=no)])], [WANT_BFP_ETHERNET=$enableval], [WANT_BFP_ETHERNET=no])
 
@@ -422,6 +423,33 @@ AC_PATH_PROG(PERL, perl)
 AC_CHECK_TOOLS(WINDRES, [windres], :)
 PKG_PROG_PKG_CONFIG
 m4_ifndef([PKG_CHECK_MODULES], [AC_DEFUN([PKG_CHECK_MODULES], [true])])
+
+dnl User-mode networking (no TAP device or root rights needed)
+have_slirp=no
+dnl Windows needs the slirp_os_socket API of 4.9 (a SOCKET does not fit an int);
+dnl elsewhere 4.6 is enough (the version of Ubuntu 22.04, which CI builds on)
+slirp_min=4.6
+if test "$WANT_SLIRP" != no; then
+	case "$host_os" in
+		cygwin*|mingw*)
+			slirp_min=4.9
+			PKG_CHECK_MODULES([SLIRP], [slirp >= $slirp_min], [have_slirp=yes], [have_slirp=no])
+			;;
+		darwin*|linux*)
+			PKG_CHECK_MODULES([SLIRP], [slirp >= $slirp_min], [have_slirp=yes], [have_slirp=no])
+			;;
+	esac
+fi
+if test "$WANT_SLIRP" = yes && test "$have_slirp" != yes; then
+	AC_MSG_ERROR([SLIRP requested but libslirp $slirp_min or newer was not found])
+fi
+if test "$have_slirp" = yes; then
+	case "$host_os" in
+		mingw*) SLIRP_LIBS="$SLIRP_LIBS -lws2_32 -liphlpapi" ;;
+	esac
+	AC_DEFINE([HAVE_SLIRP], 1, [Define if libslirp is available])
+fi
+AM_CONDITIONAL([HAVE_SLIRP], test "$have_slirp" = yes)
 
 dnl Checks for header files.
 AC_HEADER_DIRENT
@@ -627,6 +655,11 @@ case "$host_os" in
   *)		OSdarwinReq= ;;
 esac
 
+dnl The memory allocator tests below build src/Unix/vm_alloc.cpp, whose
+dnl sysdeps.h includes headers from src/include (stat_.h)
+vm_tests_save_CPPFLAGS="$CPPFLAGS"
+CPPFLAGS="$CPPFLAGS -I$srcdir/src/include"
+
 dnl Check that vm_allocate(), vm_protect() work
 if [[ "x$have_mach_vm" = "xyes" ]]; then
 
@@ -747,6 +780,8 @@ AC_TRANSLATE_DEFINE(HAVE_MMAP_VM, $have_mmap_vm,
   [Define if your system has a working mmap()-based memory allocator.])
 
 fi dnl HAVE_MMAP_VM
+
+CPPFLAGS="$vm_tests_save_CPPFLAGS"
 
 AH_TEMPLATE(HAVE_WIN32_VM, [Define if your system has a working VirtualAlloc()-based memory allocator.])
 if test "$OS_TYPE" = mingw; then
@@ -1064,11 +1099,9 @@ fi
 AH_TEMPLATE([ETHERNET_SUPPORT], [Define if you want to use ethernet card emulation])
 dnl Ethernet card emulation
 HAVE_ETHERNET=no
-NEED_ARATAPIF=no
 if [[ "x$WANT_ETHERNET" = "xyes" ]]; then
   if [[ "x$ac_cv_tun_tap_support" = "xyes" ]]; then
     AC_DEFINE([ETHERNET_SUPPORT], 1)
-    NEED_ARATAPIF="yes"
     HAVE_ETHERNET="yes"
   elif test "x$OS_TYPE" = "xcygwin" && ( $HAVE_I386 || $HAVE_X86_64 ); then
     AC_DEFINE([ETHERNET_SUPPORT], 1)
@@ -1082,11 +1115,13 @@ if [[ "x$WANT_ETHERNET" = "xyes" ]]; then
       AC_MSG_WARN([Ethernet won't work without TunTap driver for Mac OS X. See http://tuntaposx.sourceforge.net/])
     fi
     HAVE_ETHERNET="yes"
+  elif [[ "x$have_slirp" = "xyes" ]]; then
+    AC_DEFINE([ETHERNET_SUPPORT], 1)
+    HAVE_ETHERNET="yes"
   else
     AC_MSG_WARN([Ethernet interface not supported on your system])
   fi
 fi
-AM_CONDITIONAL([NEED_ARATAPIF], test "$NEED_ARATAPIF" = "yes")
 AM_CONDITIONAL([ETHERNET_SUPPORT], test "$HAVE_ETHERNET" = "yes")
 
 
@@ -1504,14 +1539,18 @@ if [[ "x$WANT_JIT" = "xyes" -a "x$CAN_JIT" = "xyes" ]]; then
   elif test "$OS_TYPE" != darwin && $HAVE_X86_64; then
      # Force text address; needed at least on ArchLinux
      # where it is otherwise set to a high memory address
-     # which is not in the range for the JIT addressing scheme
+     # which is not in the range for the JIT addressing scheme.
+     # Use the traditional 0x400000, not a higher address: Linux puts the
+     # heap up to 1 GB above the executable, and it must stay below the
+     # Atari memory, which fixed addressing maps over anything that is
+     # there (from FMEMORY - 16 MB = 0x50000000)
      AC_MSG_CHECKING([how to link at a low text address])
      SAVED_LDFLAGS="$LDFLAGS"
-     LDFLAGS="$SAVED_LDFLAGS -Wl,-Ttext-segment=0x10000000"
+     LDFLAGS="$SAVED_LDFLAGS -Wl,-Ttext-segment=0x400000"
      AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([-Ttext-segment])], [
        # LLVM lld has no -Ttext-segment; it sets the address of a non-PIE
        # executable with --image-base
-       LDFLAGS="$SAVED_LDFLAGS -no-pie -Wl,--image-base=0x10000000"
+       LDFLAGS="$SAVED_LDFLAGS -no-pie -Wl,--image-base=0x400000"
        AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])], [AC_MSG_RESULT([-no-pie --image-base])], [
          LDFLAGS="$SAVED_LDFLAGS"
          AC_MSG_RESULT([unknown])
@@ -2033,24 +2072,23 @@ fi
 AM_CONDITIONAL([ENABLE_OPENGL], test "$WANT_OPENGL" = yes)
 
 
-dnl Check for zlib
-if [[ "$WANT_LILO" = "yes" -o "$WANT_NETBSD" = "yes" ]]; then
-	have_zlib=no
-	# Search using pkg-config
-	if test "x$PKG_CONFIG" != "x"; then
-		PKG_CHECK_MODULES([ZLIB], [zlib], [have_zlib=yes], [have_zlib=no])
-	fi
+dnl Check for zlib (compressed kernels of the Linux and NetBSD loaders,
+dnl ZIP archives given on the command line)
+have_zlib=no
+# Search using pkg-config
+if test "x$PKG_CONFIG" != "x"; then
+	PKG_CHECK_MODULES([ZLIB], [zlib], [have_zlib=yes], [have_zlib=no])
+fi
 
-	# Fallback to autoconf (helps in Ubuntu 10.04 LTS)
-	if test "$have_zlib" = "no"; then
-		AC_CHECK_LIB(z, gzopen, [have_zlib=yes; ZLIB_LIBS=-lz], [have_zlib=no])
-	fi
+# Fallback to autoconf (helps in Ubuntu 10.04 LTS)
+if test "$have_zlib" = "no"; then
+	AC_CHECK_LIB(z, gzopen, [have_zlib=yes; ZLIB_LIBS=-lz], [have_zlib=no])
+fi
 
-	if test "$have_zlib" = "yes"; then
-		AC_DEFINE([HAVE_LIBZ], 1, [Define if zlib enabled])
-	fi
+if test "$have_zlib" = "yes"; then
+	AC_DEFINE([HAVE_LIBZ], 1, [Define if zlib enabled])
 else
-	have_zlib="not required"
+	AC_MSG_WARN([zlib not found, running programs from ZIP archives disabled])
 fi
 
 dnl Check for libusb-1.0
@@ -2487,6 +2525,7 @@ echo "Blitter memmove acceleration ........... : $WANT_BLITMEMMOVE"
 echo "Blitter SDL blit acceleration .......... : $WANT_BLITSDLBLIT"
 echo "Support for hostfs ..................... : $WANT_HOSTFS"
 echo "Support for ethernet ................... : $HAVE_ETHERNET"
+echo "  user-mode networking (SLIRP) ......... : $have_slirp"
 echo "GUI .................................... : $WANT_SDLGUI"
 echo "OpenGL ................................. : $WANT_OPENGL"
 echo "Linux-m68k loader ...................... : $WANT_LILO"

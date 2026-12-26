@@ -115,6 +115,7 @@ typedef struct {
   bool redirect_CON;
   long cookie_mch;
   long cookie_akp;
+  bool no_boot_delay;	// skip the hard disk boot delay of TOS (not saved)
   char			tos_path[512];
   char			emutos_path[512];
 } bx_tos_options_t;
@@ -164,6 +165,7 @@ typedef struct {
   char ip_atari[16];
   char netmask[16];
   char mac_addr[18];
+  char forward[256];	// SLIRP: host ports forwarded to the Atari
 } bx_ethernet_options_t;
 
 // Lilo options

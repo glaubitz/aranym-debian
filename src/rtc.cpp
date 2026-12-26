@@ -42,6 +42,8 @@ uint8 nvram[64]={48,255,21,255,23,255,1,25,3,33,42,14,112,128,
 
 #define NVRAM_SYSTEM_LANGUAGE	20
 #define NVRAM_KEYBOARD_LAYOUT	21
+#define NVRAM_BOOT_DELAY		24		// seconds TOS waits for hard disks to spin up
+#define NVRAM_VIDEO_MODE		28
 
 /*
 int byte15th = (colors & 7) | (80:40) << 3 | (VGA : TV) << 4 | (PAL : NTSC) << 5| overscan << 6 | STcompatible << 7);
@@ -50,6 +52,7 @@ int byte14th = VGA:TV ? line doubling : half screen;
 
 RTC::RTC(memptr addr, uint32 size) : BASE_IO(addr, size)
 {
+	user_boot_delay = -1;
 	init();
 	reset();
 }
@@ -74,16 +77,17 @@ void RTC::init()
 
 }
 
-void RTC::patch()
+// apply the video options to the video mode (2 bytes) from NVRAM
+static void patchVideoMode(uint8 *mode)
 {
 	if (bx_options.video.monitor != -1) {
 		if (bx_options.video.monitor == 0)	// VGA
-			nvram[29] |= 0x10;		// the monitor type should be set on a working copy only
+			mode[1] |= 0x10;		// the monitor type should be set on a working copy only
 		else
-			nvram[29] &= ~0x10;
+			mode[1] &= ~0x10;
 	}
 	if (bx_options.video.boot_color_depth != -1) {
-		int res = nvram[29] & 0x07;
+		int res = mode[1] & 0x07;
 		switch(bx_options.video.boot_color_depth) {
 			case 1: res = 0; break;
 			case 2: res = 1; break;
@@ -91,8 +95,36 @@ void RTC::patch()
 			case 8: res = 3; break;
 			case 16: res = 4; break;
 		}
-		nvram[29] &= ~0x07;
-		nvram[29] |= res;		// the booting resolution should be set on a working copy only
+		mode[1] &= ~0x07;
+		mode[1] |= res;		// the booting resolution should be set on a working copy only
+	}
+}
+
+uint16 getBootVideoMode()
+{
+	uint8 mode[2] = { nvram[NVRAM_VIDEO_MODE], nvram[NVRAM_VIDEO_MODE + 1] };
+	char filename[512];
+	getConfFilename(ARANYMNVRAM, filename, sizeof(filename));
+	FILE *f = fopen(filename, "rb");
+	if (f != NULL) {
+		uint8 saved[2];
+		if (fseek(f, NVRAM_VIDEO_MODE - CKS_RANGE_START, SEEK_SET) == 0 && fread(saved, sizeof(saved), 1, f) == 1)
+			memcpy(mode, saved, sizeof(mode));
+		fclose(f);
+	}
+	patchVideoMode(mode);
+	return (mode[0] << 8) | mode[1];
+}
+
+void RTC::patch()
+{
+	patchVideoMode(&nvram[NVRAM_VIDEO_MODE]);
+
+	// also skips the memory test, which TOS runs during the delay
+	if (bx_options.tos.no_boot_delay) {
+		if (user_boot_delay < 0)
+			user_boot_delay = nvram[NVRAM_BOOT_DELAY];
+		nvram[NVRAM_BOOT_DELAY] = 0;
 	}
 
 	if (bx_options.tos.cookie_akp != -1) {
@@ -126,9 +158,14 @@ bool RTC::load()
 bool RTC::save()
 {
 	bool ret = false;
+	uint8 fnvram[CKS_RANGE_LEN];
+	memcpy(fnvram, nvram+CKS_RANGE_START, CKS_RANGE_LEN);
+	// keep the user's boot delay, unless it was changed in the meantime
+	if (user_boot_delay >= 0 && fnvram[NVRAM_BOOT_DELAY - CKS_RANGE_START] == 0)
+		fnvram[NVRAM_BOOT_DELAY - CKS_RANGE_START] = user_boot_delay;
 	FILE *f = fopen(nvram_filename, "wb");
 	if (f != NULL) {
-		if (fwrite(nvram+CKS_RANGE_START, 1, CKS_RANGE_LEN, f) == CKS_RANGE_LEN) {
+		if (fwrite(fnvram, 1, CKS_RANGE_LEN, f) == CKS_RANGE_LEN) {
 			ret = true;
 		}
 		fclose(f);

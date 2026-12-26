@@ -448,6 +448,9 @@
 /* Define to 1 if you have the `sinl' function. */
 #undef HAVE_SINL
 
+/* Define if libslirp is available */
+#undef HAVE_SLIRP
+
 /* Define to 1 if you have the `sqrtl' function. */
 #undef HAVE_SQRTL
 
